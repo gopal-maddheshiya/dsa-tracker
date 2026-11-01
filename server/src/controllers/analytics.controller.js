@@ -220,17 +220,29 @@ const getHeatmap = async (req, res, next) => {
   try {
     const userId = new mongoose.Types.ObjectId(req.user.userId);
 
+    // Support client timezone (e.g. 'Asia/Kolkata', 'America/New_York', or UTC)
+    let userTimezone = 'UTC';
+    const reqTz = req.query.tz || req.query.timezone;
+    if (reqTz && typeof reqTz === 'string') {
+      try {
+        Intl.DateTimeFormat(undefined, { timeZone: reqTz.trim() });
+        userTimezone = reqTz.trim();
+      } catch (_) {
+        userTimezone = 'UTC';
+      }
+    }
+
     const pipeline = [
       // 1. Filter attempts belonging strictly to authenticated user
       { $match: { userId } },
-      // 2. Group by calendar date (YYYY-MM-DD) in UTC
+      // 2. Group by calendar date (YYYY-MM-DD) in user's detected timezone
       {
         $group: {
           _id: {
             $dateToString: {
               format: '%Y-%m-%d',
               date: '$attemptedAt',
-              timezone: 'UTC',
+              timezone: userTimezone,
             },
           },
           count: { $sum: 1 },
@@ -337,6 +349,8 @@ const getRevisionQueue = async (req, res, next) => {
         intervalDays: scoreData.intervalDays,
         struggleWeight: scoreData.struggleWeight,
         priorityScore: scoreData.priorityScore,
+        isCoolingDown: scoreData.isCoolingDown,
+        cooldownHoursRemaining: scoreData.cooldownHoursRemaining,
       };
     });
 
@@ -437,7 +451,8 @@ const getAdvancedAnalytics = async (req, res, next) => {
     // 5. First-try vs repeat accuracy & recall
     const problemAttemptsMap = new Map();
     attempts.forEach((a) => {
-      const pid = a.problemId.toString();
+      const pid = a.problemId ? a.problemId.toString() : null;
+      if (!pid) return;
       if (!problemAttemptsMap.has(pid)) {
         problemAttemptsMap.set(pid, []);
       }
@@ -474,13 +489,12 @@ const getAdvancedAnalytics = async (req, res, next) => {
     const firstTryAccuracyPct = totalAttemptedProblems > 0 ? Math.round((firstTryCount / totalAttemptedProblems) * 100) : 0;
     const retentionRatePct = repeatAttemptsTotal > 0 ? Math.round((repeatAttemptsSolved / repeatAttemptsTotal) * 100) : (firstTryAccuracyPct || 100);
 
-    // 6. Day of week productivity rhythm & Streak
+    // 6. Day of week productivity rhythm (scoped to selected time range)
     const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dayCounts = [0, 0, 0, 0, 0, 0, 0];
     let weekdayCount = 0;
     let weekendCount = 0;
 
-    const uniqueActiveDates = new Set();
     attempts.forEach((a) => {
       const d = new Date(a.attemptedAt);
       const dayIdx = d.getUTCDay();
@@ -490,7 +504,6 @@ const getAdvancedAnalytics = async (req, res, next) => {
       } else {
         weekdayCount += 1;
       }
-      uniqueActiveDates.add(d.toISOString().slice(0, 10));
     });
 
     let peakDayIdx = 0;
@@ -499,6 +512,19 @@ const getAdvancedAnalytics = async (req, res, next) => {
       if (c > maxDayCount) {
         maxDayCount = c;
         peakDayIdx = idx;
+      }
+    });
+
+    // Streaks represent all-time consistency and discipline
+    let allAttemptsForStreak = attempts;
+    if (scope !== 'all') {
+      allAttemptsForStreak = await Attempt.find({ userId }).select('attemptedAt').lean();
+    }
+
+    const uniqueActiveDates = new Set();
+    allAttemptsForStreak.forEach((a) => {
+      if (a.attemptedAt) {
+        uniqueActiveDates.add(new Date(a.attemptedAt).toISOString().slice(0, 10));
       }
     });
 

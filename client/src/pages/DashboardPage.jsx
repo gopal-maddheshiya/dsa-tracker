@@ -235,6 +235,41 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Onboarding Hero Banner for First-Time Users */}
+      {!summaryState.loading && totalProblems === 0 && (
+        <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-accent/15 via-surface to-surface border border-accent/30 shadow-elevated animate-in fade-in duration-300">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5 max-w-xl">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-accent/20 text-accent border border-accent/30">
+                <span>✨ Quick Start</span>
+              </div>
+              <h2 className="text-base sm:text-lg font-bold text-text tracking-tight">
+                Welcome to your DSA Practice Cockpit
+              </h2>
+              <p className="text-xs text-text-secondary leading-relaxed">
+                Add your first problem by pasting a link from LeetCode or GeeksforGeeks. Details like Title, Difficulty, and Topics will auto-fill instantly, and the Leitner spaced repetition engine will automatically prioritize your revision reviews!
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <Link
+                to="/problems?action=add"
+                className="h-9 px-4 inline-flex items-center gap-1.5 text-xs font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl shadow-xs transition-all active:scale-95"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add First Problem</span>
+              </Link>
+              <Link
+                to="/problems"
+                className="h-9 px-3.5 inline-flex items-center gap-1 text-xs font-mono font-medium bg-surface-2 hover:bg-surface-hover text-text border border-line rounded-xl transition-all active:scale-95"
+              >
+                <span>Browse Repository</span>
+                <ArrowRight className="w-3.5 h-3.5 text-muted" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ==============================================================
           2. TOP 4 KPI CARDS: Tracked Problems, Practice Attempts, Solved Problems, Success Rate (Screen 1)
           ============================================================== */}

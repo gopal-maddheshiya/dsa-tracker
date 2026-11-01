@@ -48,11 +48,21 @@ function calculatePriorityScore(latestStatus, lastAttemptedAt, referenceTime = n
   const rawScore = (rawDays / config.intervalDays) + config.struggleWeight;
   const priorityScore = Math.round(rawScore * 10000) / 10000;
 
+  // 12-hour resting window cooldown check
+  const COOLDOWN_HOURS = 12;
+  const elapsedHours = diffMs / (1000 * 60 * 60);
+  const isCoolingDown = elapsedHours < COOLDOWN_HOURS;
+  const cooldownHoursRemaining = isCoolingDown
+    ? Math.max(0, Math.round((COOLDOWN_HOURS - elapsedHours) * 10) / 10)
+    : 0;
+
   return {
     daysSinceLastAttempt,
     intervalDays: config.intervalDays,
     struggleWeight: config.struggleWeight,
     priorityScore,
+    isCoolingDown,
+    cooldownHoursRemaining,
   };
 }
 

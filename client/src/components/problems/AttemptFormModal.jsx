@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import FormAlert from '../common/FormAlert';
 import JavaCodeEditor from '../common/JavaCodeEditor';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 /**
  * AttemptFormModal
@@ -71,6 +72,9 @@ export default function AttemptFormModal({
   const [error, setError] = useState(null);
   const triggerRef = useRef(null);
   const scrollContainerRef = useRef(null);
+  const dialogRef = useRef(null);
+
+  useFocusTrap(dialogRef, isOpen);
 
   // Wheel forwarding to guarantee smooth mouse wheel scrolling even when hovering on header/footer
   const handleModalWheel = (e) => {
@@ -228,6 +232,7 @@ export default function AttemptFormModal({
       data-lenis-prevent
     >
       <div
+        ref={dialogRef}
         className="w-full max-w-3xl max-h-[92vh] sm:max-h-[88vh] flex flex-col bg-surface border border-line/80 rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden animate-in zoom-in-95 duration-150"
         role="dialog"
         aria-modal="true"

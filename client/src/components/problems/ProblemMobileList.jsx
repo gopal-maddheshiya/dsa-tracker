@@ -46,23 +46,46 @@ export default function ProblemMobileList({
             key={problem.id}
             className={`p-4 sm:p-5 rounded-2xl bg-surface border border-line shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),0_2px_8px_-2px_rgba(0,0,0,0.25)] space-y-3.5 transition-all hover:border-line-hover ${stripeClass}`}
           >
-            {/* Top row: Badges & external link */}
+            {/* Top row: Badges on left, Management Actions on right */}
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                 <DifficultyBadge difficulty={problem.difficulty} />
                 <PlatformBadge platform={problem.platform} />
               </div>
-              {problem.link && (
-                <a
-                  href={problem.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="h-9 w-9 flex items-center justify-center text-muted hover:text-accent rounded-xl hover:bg-surface-2 transition-all duration-150 active:scale-95 shrink-0"
-                  title="Open external problem link"
+
+              {/* Utility Cluster: External Link, Edit, Delete */}
+              <div className="flex items-center gap-0.5 bg-surface-2/70 p-1 rounded-xl border border-line shrink-0">
+                {problem.link && (
+                  <a
+                    href={problem.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-8 h-8 flex items-center justify-center text-muted hover:text-accent rounded-lg hover:bg-surface transition-all active:scale-95"
+                    title="Open external problem link"
+                    aria-label="Open external problem link"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onEditProblem(problem)}
+                  className="w-8 h-8 flex items-center justify-center text-muted hover:text-text rounded-lg hover:bg-surface transition-all active:scale-95"
+                  title="Edit problem"
+                  aria-label="Edit problem"
                 >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              )}
+                  <Edit2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteProblem(problem)}
+                  className="w-8 h-8 flex items-center justify-center text-muted hover:text-danger rounded-lg hover:bg-danger/15 transition-all active:scale-95"
+                  title="Delete problem"
+                  aria-label="Delete problem"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {/* Problem Title */}
@@ -125,63 +148,42 @@ export default function ProblemMobileList({
               </div>
             </div>
 
-            {/* Actions footer with touch-comfortable targets */}
-            <div className="pt-2.5 border-t border-line/60 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onViewLogs?.(problem)}
-                  className={`h-8.5 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-mono font-medium transition-all duration-150 active:scale-95 border ${
-                    latest?.code
-                      ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30 shadow-xs'
-                      : latest
-                      ? 'bg-surface-2 hover:bg-surface-hover text-text-secondary border-line'
-                      : 'bg-surface-2/50 text-muted/60 border-line/60 hover:text-text'
-                  }`}
-                  title={latest?.code ? 'View Java solution code & logs' : 'View practice logs'}
-                >
-                  <Code2 className="w-3.5 h-3.5" />
-                  <span>{latest?.code ? 'Code' : 'Logs'}</span>
-                </button>
+            {/* Actions footer: Spacious, full-width 3-button touch grid */}
+            <div className="pt-3 border-t border-line/60 grid grid-cols-3 gap-2 w-full">
+              <button
+                type="button"
+                onClick={() => onViewLogs?.(problem)}
+                className={`h-9.5 inline-flex items-center gap-1.5 justify-center px-2.5 rounded-xl text-xs font-mono font-medium transition-all duration-150 active:scale-[0.98] border ${
+                  latest?.code
+                    ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30'
+                    : latest
+                    ? 'bg-surface-2 hover:bg-surface-hover text-text border-line'
+                    : 'bg-surface-2/60 text-muted border-line/60 hover:text-text'
+                }`}
+                title={latest?.code ? 'View Java solution code & logs' : 'View practice logs'}
+              >
+                <Code2 className={`w-3.5 h-3.5 shrink-0 ${latest?.code ? 'text-amber-400' : 'text-accent'}`} />
+                <span className="truncate">{latest?.code ? 'Code' : 'Logs'}</span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => onLogAttempt(problem)}
-                  className="h-8.5 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-mono font-medium bg-accent/10 hover:bg-accent hover:text-white text-accent border border-accent/25 hover:border-accent transition-all duration-150 active:scale-95 shadow-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Log</span>
-                </button>
-                <Link
-                  to={`/problems/${problem.id}`}
-                  className="h-8.5 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-mono font-medium bg-surface-2 hover:bg-surface-hover text-text-secondary hover:text-text border border-line transition-all duration-150 active:scale-95 shadow-xs"
-                >
-                  <span>Details</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-muted" />
-                </Link>
-              </div>
+              <Link
+                to={`/problems/${problem.id}`}
+                className="h-9.5 inline-flex items-center gap-1.5 justify-center px-2.5 rounded-xl text-xs font-mono font-medium bg-surface-2 hover:bg-surface-hover text-text border border-line transition-all duration-150 active:scale-[0.98]"
+                title="View problem details & history"
+              >
+                <span>Details</span>
+                <ArrowRight className="w-3.5 h-3.5 text-muted shrink-0" />
+              </Link>
 
-              <div className="flex items-center bg-surface-2/60 p-0.5 rounded-lg border border-line/70">
-                <button
-                  type="button"
-                  onClick={() => onEditProblem(problem)}
-                  className="h-7.5 w-7.5 inline-flex items-center justify-center rounded-md text-muted hover:text-text hover:bg-surface transition-all duration-150 active:scale-95"
-                  title="Edit problem"
-                  aria-label="Edit problem"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-                <div className="w-px h-3.5 bg-line/80" />
-                <button
-                  type="button"
-                  onClick={() => onDeleteProblem(problem)}
-                  className="h-7.5 w-7.5 inline-flex items-center justify-center rounded-md text-muted hover:text-danger hover:bg-danger/15 transition-all duration-150 active:scale-95"
-                  title="Delete problem"
-                  aria-label="Delete problem"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => onLogAttempt(problem)}
+                className="h-9.5 inline-flex items-center gap-1.5 justify-center px-2.5 rounded-xl text-xs font-semibold bg-accent hover:bg-accent-hover text-white transition-all duration-150 active:scale-[0.98] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                title="Log a new practice attempt"
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
+                <span>Log</span>
+              </button>
             </div>
           </div>
         );

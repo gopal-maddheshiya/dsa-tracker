@@ -26,6 +26,14 @@ export const problemsApi = {
   },
 
   /**
+   * Auto-fetch problem details (title, difficulty, topics, platform) from external URL
+   * @param {string} url - External problem URL
+   */
+  fetchMetadata: (url) => {
+    return apiClient.post('/problems/fetch-metadata', { url });
+  },
+
+  /**
    * Create a new problem
    * @param {Object} data
    * @param {string} data.title

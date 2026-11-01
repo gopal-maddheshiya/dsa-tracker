@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../../api/auth.api';
 import FormAlert from '../common/FormAlert';
 import { KeyRound, Mail, ArrowRight, CheckCircle2, Loader2, X } from 'lucide-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 
@@ -13,6 +14,9 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
   const [recoveryData, setRecoveryData] = useState(null);
+  const modalRef = useRef(null);
+
+  useFocusTrap(modalRef, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -79,7 +83,10 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
         }
       }}
     >
-      <div className="relative w-full max-w-md bg-surface border border-line rounded-2xl shadow-2xl p-6 sm:p-7 overflow-hidden text-text">
+      <div
+        ref={modalRef}
+        className="relative w-full max-w-md bg-surface border border-line rounded-2xl shadow-2xl p-6 sm:p-7 overflow-hidden text-text"
+      >
         {/* Close Button */}
         <button
           type="button"

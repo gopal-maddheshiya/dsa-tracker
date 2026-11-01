@@ -28,9 +28,17 @@ export const analyticsApi = {
 
   /**
    * Fetch daily calendar activity records for the practice heatmap
+   * Automatically attaches client detected timezone to eliminate off-by-one date shifts
+   * @param {Object} [params] - Optional query parameters
    */
-  getHeatmap: () => {
-    return apiClient.get('/analytics/heatmap');
+  getHeatmap: (params = {}) => {
+    let tz = 'UTC';
+    try {
+      if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
+        tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      }
+    } catch (_) {}
+    return apiClient.get('/analytics/heatmap', { params: { tz, ...params } });
   },
 
   /**

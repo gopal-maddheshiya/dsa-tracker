@@ -72,7 +72,15 @@ const authLimiter = createRateLimiter({
   message: 'Too many authentication attempts. Please try again in 15 minutes.',
 });
 
+// Rate limiter for external problem URL metadata fetching (20 requests / 5 mins)
+const metadataLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 20,
+  message: 'Too many metadata fetch attempts. Please wait a few minutes before trying again.',
+});
+
 module.exports = {
   createRateLimiter,
   authLimiter,
+  metadataLimiter,
 };

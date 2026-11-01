@@ -7,11 +7,16 @@ const {
   getProblemById,
   updateProblem,
   deleteProblem,
+  fetchProblemMetadata,
 } = require('../controllers/problem.controller');
 const attemptRoutes = require('./attempt.routes');
+const { metadataLimiter } = require('../middleware/rateLimiter');
 
 // All problem routes require authentication
 router.use(requireAuth);
+
+// Metadata extraction endpoint (MUST be declared before /:id)
+router.post('/fetch-metadata', metadataLimiter, fetchProblemMetadata);
 
 router.route('/')
   .get(getProblems)

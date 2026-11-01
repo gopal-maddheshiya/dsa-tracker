@@ -24,11 +24,13 @@ export default function HeatmapGrid({
   onRetry = null,
 }) {
   const [hoveredCell, setHoveredCell] = useState(null);
+  const [weeksCount, setWeeksCount] = useState(26);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Generate 26-week matrix (~6 months) to completely fill card width cleanly
+  // Generate matrix according to selected weeks range
   const { weeks, monthHeaders, activeDaysCount = 0 } = useMemo(() => {
-    return generateHeatmapGrid(data, new Date(), 26);
-  }, [data]);
+    return generateHeatmapGrid(data, new Date(), weeksCount);
+  }, [data, weeksCount]);
 
   // Calculate consistency percentage and recent 7-day solves
   const totalDays = weeks.length * 7;
@@ -64,11 +66,45 @@ export default function HeatmapGrid({
           </p>
         </div>
 
-        {/* Pill Button matching Screen 2 */}
-        <span className="px-2.5 py-1 rounded-lg bg-surface-2 border border-line text-[10px] sm:text-xs font-medium text-text-secondary flex items-center gap-1 shrink-0">
-          <span>Last 84 days</span>
-          <span className="text-muted">⌄</span>
-        </span>
+        {/* Pill Dropdown to toggle time range */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setDropdownOpen((p) => !p)}
+            className="px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-surface-hover border border-line text-[10px] sm:text-xs font-medium text-text-secondary flex items-center gap-1 shrink-0 transition-colors"
+          >
+            <span>{weeksCount === 12 ? 'Last 84 days' : 'Last 6 months'}</span>
+            <span className="text-muted text-[10px]">⌄</span>
+          </button>
+          {dropdownOpen && (
+            <div className="absolute right-0 top-full mt-1 z-30 bg-surface border border-line rounded-lg shadow-elevated py-1 w-32 text-xs animate-in fade-in duration-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setWeeksCount(12);
+                  setDropdownOpen(false);
+                }}
+                className={`w-full text-left px-3 py-1.5 hover:bg-surface-hover transition-colors text-xs ${
+                  weeksCount === 12 ? 'text-accent font-semibold' : 'text-text'
+                }`}
+              >
+                Last 84 days
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setWeeksCount(26);
+                  setDropdownOpen(false);
+                }}
+                className={`w-full text-left px-3 py-1.5 hover:bg-surface-hover transition-colors text-xs ${
+                  weeksCount === 26 ? 'text-accent font-semibold' : 'text-text'
+                }`}
+              >
+                Last 6 months
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Main Heatmap Container */}

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Problem = require('../models/Problem');
 const Attempt = require('../models/Attempt');
+const { extractProblemMetadata } = require('../services/metadataService');
 
 const VALID_PLATFORMS = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];
 const VALID_DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -453,10 +454,39 @@ const deleteProblem = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    Auto-fetch problem metadata from external link
+ * @route   POST /api/problems/fetch-metadata
+ * @access  Private
+ */
+const fetchProblemMetadata = async (req, res, next) => {
+  try {
+    const { url } = req.body;
+    if (!url || typeof url !== 'string' || !URL_REGEX.test(url.trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid problem URL starting with http:// or https:// is required.',
+      });
+    }
+
+    const metadata = await extractProblemMetadata(url.trim());
+    return res.status(200).json({
+      success: true,
+      data: metadata,
+    });
+  } catch (error) {
+    return res.status(422).json({
+      success: false,
+      message: error.message || 'Unable to fetch problem details from this URL.',
+    });
+  }
+};
+
 module.exports = {
   getProblems,
   createProblem,
   getProblemById,
   updateProblem,
   deleteProblem,
+  fetchProblemMetadata,
 };

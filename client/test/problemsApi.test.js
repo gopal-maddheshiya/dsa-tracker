@@ -28,12 +28,13 @@ async function testProblemsModule() {
   // 1. Verify API methods exist
   assert.strictEqual(typeof problemsApi.getProblems, 'function');
   assert.strictEqual(typeof problemsApi.getProblem, 'function');
+  assert.strictEqual(typeof problemsApi.fetchMetadata, 'function');
   assert.strictEqual(typeof problemsApi.createProblem, 'function');
   assert.strictEqual(typeof problemsApi.updateProblem, 'function');
   assert.strictEqual(typeof problemsApi.deleteProblem, 'function');
   assert.strictEqual(typeof problemsApi.createAttempt, 'function');
   assert.strictEqual(typeof problemsApi.getAttempts, 'function');
-  console.log('✓ All 7 problemsApi methods correctly defined');
+  console.log('✓ All 8 problemsApi methods correctly defined');
 
   // 2. Verify Platform Enum strictly matches specification
   const expectedPlatforms = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];

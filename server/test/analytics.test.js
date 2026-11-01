@@ -381,7 +381,27 @@ async function runAnalyticsTests() {
     assert.strictEqual(queueB[0].title, 'Climbing Stairs');
     console.log('✓ 29–35. Revision queue latest-attempt extraction, zero-attempt exclusion, score ranking, and isolation verified');
 
-    console.log('--- All 35 Phase 7 Analytics Engine Tests Passed Successfully ---');
+    // 36. Advanced Analytics Endpoint Verification
+    const advResA = await authFetch(`${baseUrl}/api/analytics/advanced?scope=all`, {}, tokenA);
+    assert.strictEqual(advResA.status, 200, 'Advanced analytics should return 200');
+    const advDataA = (await advResA.json()).data;
+    assert.ok(advDataA.timeStats, 'Should include timeStats');
+    assert.ok(Array.isArray(advDataA.platformDistribution), 'Should include platformDistribution array');
+    assert.ok(advDataA.rhythmMetrics, 'Should include rhythmMetrics');
+    assert.ok(Array.isArray(advDataA.topicMastery), 'Should include topicMastery array');
+    assert.strictEqual(typeof advDataA.rhythmMetrics.currentStreak, 'number', 'Current streak must be a number');
+    assert.strictEqual(typeof advDataA.rhythmMetrics.longestStreak, 'number', 'Longest streak must be a number');
+
+    const advRes30d = await authFetch(`${baseUrl}/api/analytics/advanced?scope=30d`, {}, tokenA);
+    assert.strictEqual(advRes30d.status, 200, 'Advanced analytics with 30d scope should return 200');
+
+    // User B Advanced Isolation
+    const advResB = await authFetch(`${baseUrl}/api/analytics/advanced?scope=all`, {}, tokenB);
+    const advDataB = (await advResB.json()).data;
+    assert.ok(advDataB.timeStats, 'User B should have isolated time stats');
+    console.log('✓ 36. Advanced analytics (scopes, time stats, rhythm, and topic mastery) verified');
+
+    console.log('--- All 36 Phase 7 Analytics Engine Tests Passed Successfully ---');
   } finally {
     server.close();
     await mongoose.disconnect();

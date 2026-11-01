@@ -420,14 +420,24 @@ const forgotPassword = async (req, res, next) => {
     const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
     const resetUrl = `${clientUrl}/reset-password?token=${rawToken}`;
 
-    return res.status(200).json({
+    const isProd =
+      process.env.NODE_ENV === 'production' &&
+      process.env.ALLOW_INSECURE_RESET_PREVIEW !== 'true';
+
+    // In production, tokens are strictly emailed; in dev/test they are returned for local testing
+    const responsePayload = {
       success: true,
       message: 'If an account exists with that email, password reset instructions have been generated.',
-      data: {
+    };
+
+    if (!isProd) {
+      responsePayload.data = {
         resetToken: rawToken,
         resetUrl,
-      },
-    });
+      };
+    }
+
+    return res.status(200).json(responsePayload);
   } catch (error) {
     next(error);
   }

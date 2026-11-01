@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Loader2, Link as LinkIcon } from 'lucide-react';
+import { X, Loader2, Link as LinkIcon, Sparkles, CheckCircle2 } from 'lucide-react';
 import FormAlert from '../common/FormAlert';
 import { PLATFORM_NAMES } from './ProblemBadges';
+import { problemsApi } from '../../api/problems.api';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 const PLATFORMS = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -28,7 +30,13 @@ export default function ProblemFormModal({
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [fetchingMeta, setFetchingMeta] = useState(false);
+  const [metaSuccessMsg, setMetaSuccessMsg] = useState(null);
+  const [metaErrorMsg, setMetaErrorMsg] = useState(null);
   const triggerRef = useRef(null);
+  const dialogRef = useRef(null);
+
+  useFocusTrap(dialogRef, isOpen);
 
   // Focus restoration to opening trigger
   useEffect(() => {
@@ -63,6 +71,9 @@ export default function ProblemFormModal({
     }
     setError(null);
     setFieldErrors({});
+    setMetaSuccessMsg(null);
+    setMetaErrorMsg(null);
+    setFetchingMeta(false);
   }, [initialData, isOpen]);
 
   // Lock body scroll when modal is open and restore on close/unmount
@@ -196,6 +207,66 @@ export default function ProblemFormModal({
     }));
   };
 
+  // Auto-fetch real problem metadata from backend
+  const handleFetchMetadata = async (urlToFetch) => {
+    const target = (urlToFetch || formData.link || '').trim();
+    if (!target || !/^https?:\/\/.+/i.test(target)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        link: 'Please enter a valid problem URL starting with http:// or https://',
+      }));
+      return;
+    }
+
+    setFetchingMeta(true);
+    setMetaSuccessMsg(null);
+    setMetaErrorMsg(null);
+
+    try {
+      const res = await problemsApi.fetchMetadata(target);
+      const data = res?.data?.data || res?.data;
+      if (data) {
+        setFormData((prev) => ({
+          ...prev,
+          title: data.title || prev.title,
+          platform: data.platform || prev.platform,
+          difficulty: data.difficulty || prev.difficulty,
+          topics: Array.isArray(data.topics) && data.topics.length > 0
+            ? data.topics.join(', ')
+            : prev.topics,
+          link: data.link || target,
+        }));
+
+        setFieldErrors((prev) => {
+          const updated = { ...prev };
+          delete updated.title;
+          delete updated.link;
+          delete updated.topics;
+          return updated;
+        });
+
+        const platformName = PLATFORM_NAMES[data.platform] || data.platform || 'Platform';
+        setMetaSuccessMsg(`✨ Auto-filled real details from ${platformName}!`);
+        setTimeout(() => setMetaSuccessMsg(null), 5000);
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Could not fetch problem details.';
+      setMetaErrorMsg(`Could not auto-fetch: ${msg} You can still enter details manually below.`);
+      setTimeout(() => setMetaErrorMsg(null), 7000);
+    } finally {
+      setFetchingMeta(false);
+    }
+  };
+
+  const handleUrlPaste = (e) => {
+    const pastedText = e.clipboardData?.getData('text');
+    if (pastedText && /^https?:\/\/.+/i.test(pastedText.trim())) {
+      const cleanUrl = pastedText.trim();
+      handleUrlChange(cleanUrl);
+      handleFetchMetadata(cleanUrl);
+    }
+  };
+
   // Toggle suggested topic in comma-separated list
   const toggleTopic = (topicName) => {
     if (fieldErrors.topics) {
@@ -224,6 +295,7 @@ export default function ProblemFormModal({
       }}
     >
       <div
+        ref={dialogRef}
         className="w-full max-w-lg max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl shadow-elevated overflow-hidden"
         role="dialog"
         aria-modal="true"
@@ -264,27 +336,62 @@ export default function ProblemFormModal({
                 Problem URL <span className="text-danger">*</span>
               </label>
               {!initialData && (
-                <span className="text-[10px] font-mono text-accent">
-                  Auto-detects title & platform
+                <span className="text-[10px] font-mono text-accent flex items-center gap-1">
+                  <Sparkles className="w-3 h-3 text-accent animate-pulse" />
+                  Auto-fills real data from link
                 </span>
               )}
             </div>
-            <div className="relative">
-              <input
-                id="problem-url-input"
-                name="url"
-                type="url"
-                value={formData.link}
-                onChange={(e) => handleUrlChange(e.target.value)}
-                placeholder="https://leetcode.com/problems/merge-intervals/"
-                className={`w-full h-9 pl-8 pr-3 bg-surface-2 text-text text-xs rounded-md border transition-all duration-150 font-mono placeholder:text-muted/60 ${
-                  fieldErrors.link
-                    ? 'border-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.35)] animate-shake'
-                    : 'border-line focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent'
-                }`}
-              />
-              <LinkIcon className="w-3.5 h-3.5 text-muted absolute left-2.5 top-2.5 pointer-events-none" />
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <input
+                  id="problem-url-input"
+                  name="url"
+                  type="url"
+                  value={formData.link}
+                  onChange={(e) => handleUrlChange(e.target.value)}
+                  onPaste={handleUrlPaste}
+                  placeholder="https://leetcode.com/problems/merge-intervals/"
+                  className={`w-full h-9 pl-8 pr-3 bg-surface-2 text-text text-xs rounded-md border transition-all duration-150 font-mono placeholder:text-muted/60 ${
+                    fieldErrors.link
+                      ? 'border-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.35)] animate-shake'
+                      : 'border-line focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent'
+                  }`}
+                />
+                <LinkIcon className="w-3.5 h-3.5 text-muted absolute left-2.5 top-2.5 pointer-events-none" />
+              </div>
+              <button
+                type="button"
+                onClick={() => handleFetchMetadata(formData.link)}
+                disabled={fetchingMeta || !formData.link.trim()}
+                className="h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md text-xs font-medium bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+                title="Auto-fetch problem title, difficulty, topics and platform"
+              >
+                {fetchingMeta ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Fetching...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Fetch Details</span>
+                  </>
+                )}
+              </button>
             </div>
+            {metaSuccessMsg && (
+              <p className="text-[11px] font-mono text-emerald-400 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>{metaSuccessMsg}</span>
+              </p>
+            )}
+            {metaErrorMsg && (
+              <p className="text-[11px] font-mono text-amber-400/90 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
+                <span>ℹ</span>
+                <span>{metaErrorMsg}</span>
+              </p>
+            )}
             {fieldErrors.link && (
               <p className="text-[11px] font-mono text-rose-400 mt-1 flex items-center gap-1">
                 <span>⚠</span> {fieldErrors.link}
@@ -293,7 +400,7 @@ export default function ProblemFormModal({
           </div>
 
           {/* Problem Identity */}
-          <div className="space-y-3.5">
+          <div className={`space-y-3.5 transition-opacity duration-200 ${fetchingMeta ? 'opacity-60 pointer-events-none' : ''}`}>
             <div>
               <label htmlFor="problem-title-input" className="block text-xs font-medium text-text-secondary mb-1.5">
                 Problem Title <span className="text-danger">*</span>

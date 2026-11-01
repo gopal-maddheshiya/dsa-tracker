@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import { analyticsApi } from '../api/analytics.api';
 import { webPush } from '../lib/webPush';
@@ -255,12 +255,18 @@ export function NotificationProvider({ children }) {
     }
   }, [isAuthenticated, loadSavedState]);
 
-  // Initial fetch and window focus refresh
+  // Initial fetch and window focus refresh with 30s throttling
+  const lastFocusFetchRef = useRef(Date.now());
+
   useEffect(() => {
     fetchAndGenerateNotifications();
 
     const handleFocus = () => {
-      fetchAndGenerateNotifications();
+      const now = Date.now();
+      if (now - lastFocusFetchRef.current > 30000) {
+        lastFocusFetchRef.current = now;
+        fetchAndGenerateNotifications();
+      }
     };
 
     window.addEventListener('focus', handleFocus);

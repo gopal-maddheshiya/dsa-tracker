@@ -56,6 +56,15 @@ async function startServer() {
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
+  // Safety listeners for unexpected asynchronous runtime errors
+  process.on('unhandledRejection', (reason) => {
+    console.error('⚠️ [Server Error]: Unhandled Promise Rejection:', reason);
+  });
+
+  process.on('uncaughtException', (err) => {
+    console.error('💥 [Server Error]: Uncaught Exception:', err);
+  });
+
   return server;
 }
 

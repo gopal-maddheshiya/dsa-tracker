@@ -18,7 +18,7 @@ import ProblemPagination from '../components/problems/ProblemPagination';
  * CRUD actions, and attempt logging.
  */
 export default function ProblemsPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -56,6 +56,21 @@ export default function ProblemsPage() {
     if (qStatus !== null) setStatus(qStatus);
     if (qAction === 'add') setIsCreateOpen(true);
   }, [searchParams]);
+
+  // Synchronize browser URL query parameters when active filters change
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set('search', search.trim());
+    if (difficulty) params.set('difficulty', difficulty);
+    if (topic) params.set('topic', topic);
+    if (status) params.set('status', status);
+
+    const currentStr = searchParams.toString();
+    const newStr = params.toString();
+    if (currentStr !== newStr) {
+      setSearchParams(params, { replace: true });
+    }
+  }, [search, difficulty, topic, status, searchParams, setSearchParams]);
 
   // Dynamic set of all discovered topics across loaded problems
   const [allKnownTopics, setAllKnownTopics] = useState(new Set());
@@ -303,19 +318,19 @@ export default function ProblemsPage() {
               disabled={isRefreshing || loading}
               title="Refresh problem list"
               aria-label="Refresh problem list"
-              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-hover border border-line rounded-lg transition-all active:scale-95 disabled:opacity-50 shadow-xs"
+              className="h-9.5 w-9.5 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-hover border border-line rounded-xl transition-all active:scale-95 disabled:opacity-50 shadow-xs"
             >
               <RotateCw
-                className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
+                className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
               />
             </button>
 
             <button
               type="button"
               onClick={() => setIsCreateOpen(true)}
-              className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs sm:text-sm font-semibold bg-accent hover:bg-accent-hover text-white rounded-lg transition-all active:scale-95 shadow-xs"
+              className="h-9.5 inline-flex items-center gap-1.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl transition-all active:scale-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add problem</span>
             </button>
           </div>
