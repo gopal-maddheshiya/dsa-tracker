@@ -148,19 +148,19 @@ export default function StatCard({
           <ActiveIcon className="w-4 h-4 stroke-[2.2]" />
         </div>
 
-        <div className="text-xl sm:text-2xl font-mono font-bold tracking-tight text-text leading-none tabular-nums text-right">
+        <div className="text-xl sm:text-2xl font-mono font-extrabold tracking-tight text-text dark:text-transparent dark:bg-gradient-to-b dark:from-white dark:via-white dark:to-white/70 dark:bg-clip-text leading-none tabular-nums text-right drop-shadow-xs">
           {value !== undefined && value !== null ? value : '—'}
         </div>
       </div>
 
-      {/* Bottom Row: Label on left, Subtext on right */}
-      <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-line/30">
+      {/* Bottom Row: Label full width on mobile, subtext visible only on laptop/desktop */}
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2 mt-2 pt-1 border-t border-line/30">
         <span className="text-[11px] sm:text-xs font-medium text-text-secondary truncate">
           {label}
         </span>
         {displaySubtext && (
           <div
-            className={`text-[10px] sm:text-[11px] font-mono tabular-nums font-medium flex items-center gap-1 shrink-0 ${style.subtextColor}`}
+            className={`hidden sm:flex text-[10px] sm:text-[11px] font-mono tabular-nums font-medium items-center gap-1 shrink-0 ${style.subtextColor}`}
           >
             {style.hasTrend && <TrendingUp className="w-3 h-3 shrink-0" />}
             <span>{displaySubtext}</span>

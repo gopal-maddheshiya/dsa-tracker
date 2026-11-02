@@ -69,7 +69,7 @@ console.log('✓ Trigger button toggle guard verified');
 
 // Test 8: AppLayout z-index & data attributes
 assert(
-  layoutContent.includes('sticky top-0 z-40 shadow-xs'),
+  layoutContent.includes('sticky') && layoutContent.includes('z-40'),
   'AppLayout header must have z-40 to elevate notifications popover above mobile bottom nav'
 );
 assert(

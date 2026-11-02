@@ -181,7 +181,7 @@ export default function DashboardPage() {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-text flex items-center gap-2">
-            <span>{timeGreeting}, {firstName}!</span>
+            <span className="bg-gradient-to-r from-text via-text to-text-secondary bg-clip-text text-transparent">{timeGreeting}, {firstName}!</span>
             <span role="img" aria-label="wave">
               👋
             </span>
@@ -196,7 +196,7 @@ export default function DashboardPage() {
           {/* Primary Action: Add Problem */}
           <Link
             to="/problems?action=add"
-            className="flex-1 sm:flex-initial h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 text-xs font-semibold text-white bg-gradient-to-b from-accent to-accent-hover hover:brightness-105 rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] whitespace-nowrap"
+            className="flex-1 sm:flex-initial h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 text-xs font-semibold text-white bg-gradient-to-b from-accent to-accent-hover hover:brightness-110 rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_12px_rgba(237,134,65,0.35)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_20px_rgba(237,134,65,0.5)] whitespace-nowrap"
           >
             <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
             <span>Add Problem</span>

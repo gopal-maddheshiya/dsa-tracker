@@ -57,7 +57,7 @@ export default function ProblemTable({
   };
 
   return (
-    <div className="rounded-2xl bg-surface border border-line overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),0_4px_20px_-4px_rgba(0,0,0,0.3)]">
+    <div className="rounded-2xl bg-surface border border-line overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_8px_30px_-6px_rgba(0,0,0,0.35)] transition-shadow duration-300">
       <div className="w-full">
         <table className="w-full text-left text-xs border-collapse">
           <thead>

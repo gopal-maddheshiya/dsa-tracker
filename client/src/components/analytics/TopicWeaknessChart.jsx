@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import SpotlightCard from '../common/SpotlightCard.jsx';
 import {
   Grid,
   Link2,
@@ -115,7 +116,11 @@ export default function TopicWeaknessChart({
   const displayTopics = hasData ? topics.slice(0, 9) : [];
 
   return (
-    <div className="p-4 sm:p-4.5 rounded-2xl bg-surface border border-line shadow-subtle flex flex-col justify-between h-full">
+    <SpotlightCard
+      spotlightColor="rgba(237, 134, 65, 0.08)"
+      borderColor="rgba(237, 134, 65, 0.28)"
+      className="p-4 sm:p-4.5 rounded-2xl specular-card flex flex-col justify-between h-full"
+    >
       {/* Header */}
       <div className="flex items-center justify-between gap-4 mb-3">
         <div>
@@ -229,6 +234,6 @@ export default function TopicWeaknessChart({
           })
         )}
       </div>
-    </div>
+    </SpotlightCard>
   );
 }
