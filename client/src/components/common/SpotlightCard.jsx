@@ -7,6 +7,8 @@ import React, { useRef } from 'react';
 export default function SpotlightCard({
   children,
   className = '',
+  contentClassName = '',
+  as: Component = 'div',
   spotlightColor = 'rgba(237, 134, 65, 0.12)',
   borderColor = 'rgba(237, 134, 65, 0.35)',
   radius = 350,
@@ -22,7 +24,7 @@ export default function SpotlightCard({
   };
 
   return (
-    <div
+    <Component
       ref={cardRef}
       onPointerMove={handlePointerMove}
       className={`spotlight-card group relative overflow-hidden ${className}`}
@@ -30,14 +32,14 @@ export default function SpotlightCard({
     >
       {/* 1. Surface Spotlight Glow */}
       <div
-        className="spotlight-overlay pointer-events-none absolute inset-0 -z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+        className="spotlight-overlay pointer-events-none absolute inset-0 z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
         style={{
           background: `radial-gradient(${radius}px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), ${spotlightColor}, transparent 70%)`,
         }}
       />
       {/* 2. Border Specular Sheen Glow */}
       <div
-        className="spotlight-border pointer-events-none absolute inset-0 rounded-[inherit] -z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+        className="spotlight-border pointer-events-none absolute inset-0 rounded-[inherit] z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
         style={{
           boxShadow: `inset 0 0 0 1px transparent`,
           background: `radial-gradient(${radius * 0.75}px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), ${borderColor}, transparent 65%)`,
@@ -48,10 +50,10 @@ export default function SpotlightCard({
           padding: '1px',
         }}
       />
-      {/* 3. Card Content */}
-      <div className="relative z-10 w-full h-full">
+      {/* 3. Card Content (forwards flex column layout to preserve justify-between and flex-1) */}
+      <div className={`relative z-10 w-full h-full flex-1 flex flex-col justify-between min-w-0 ${contentClassName}`}>
         {children}
       </div>
-    </div>
+    </Component>
   );
 }

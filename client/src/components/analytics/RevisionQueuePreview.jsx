@@ -1,174 +1,230 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { Clock, ArrowRight, CheckCircle2, Plus } from 'lucide-react';
 import SpotlightCard from '../common/SpotlightCard.jsx';
-import { Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { getRevisionTimingState } from '../../lib/revisionUtils.js';
 
 /**
- * RevisionQueuePreview: Spaced-repetition revision queue candidates on the Dashboard.
- * 100% dynamically connected to real backend Leitner priority queue data.
- * Every row links to the real problem in MongoDB.
+ * Compute concise, human-friendly timing text and semantic Light/Dark styling.
+ */
+function getQueueRowMeta(item) {
+  const daysElapsed = item.daysSinceLastAttempt || 0;
+  const interval = item.intervalDays || 3;
+  const timing = getRevisionTimingState(daysElapsed, interval);
+
+  if (timing.state === 'overdue') {
+    const overdueDays = Math.max(1, Math.round(daysElapsed - interval));
+    return {
+      dueText: `${overdueDays}d overdue`,
+      dueColor: 'text-rose-600 dark:text-rose-400',
+      dotClass: 'bg-rose-500',
+      clockColor: 'text-rose-600 dark:text-rose-400',
+    };
+  }
+
+  if (timing.state === 'due') {
+    return {
+      dueText: 'Due today',
+      dueColor: 'text-amber-600 dark:text-amber-400',
+      dotClass: 'bg-amber-500',
+      clockColor: 'text-amber-600 dark:text-amber-400',
+    };
+  }
+
+  const remaining = Math.max(1, Math.round(interval - daysElapsed));
+  const isTomorrow = remaining <= 1;
+  return {
+    dueText: isTomorrow ? 'Due tomorrow' : `In ${remaining}d`,
+    dueColor: isTomorrow ? 'text-amber-600 dark:text-amber-400' : 'text-text-secondary',
+    dotClass: isTomorrow ? 'bg-amber-500' : 'bg-blue-500',
+    clockColor: isTomorrow ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400',
+  };
+}
+
+/**
+ * RevisionQueuePreview: Clean hairline-divided spaced repetition feed.
+ * Lets users jump to problem details or trigger inline attempt logging without leaving the dashboard.
  */
 export default function RevisionQueuePreview({
   queue = [],
   loading = false,
   error = null,
   onRetry = null,
+  onQuickLog = null,
+  skipFirst = false,
 }) {
-  const hasItems = Array.isArray(queue) && queue.length > 0;
-  const displayItems = hasItems ? queue.slice(0, 3) : [];
+  const safeQueue = Array.isArray(queue) ? queue : [];
+  const hasItems = safeQueue.length > 0;
+  const displayItems = hasItems
+    ? skipFirst && safeQueue.length > 1
+      ? safeQueue.slice(1, 5)
+      : safeQueue.slice(0, 4)
+    : [];
+
+  const dueCount = useMemo(() => {
+    return safeQueue.filter((item) => {
+      const timing = getRevisionTimingState(item?.daysSinceLastAttempt, item?.intervalDays);
+      return timing.state === 'due' || timing.state === 'overdue';
+    }).length;
+  }, [safeQueue]);
 
   return (
     <SpotlightCard
+      as="article"
       spotlightColor="rgba(237, 134, 65, 0.08)"
       borderColor="rgba(237, 134, 65, 0.28)"
-      className="p-4 sm:p-4.5 rounded-2xl specular-card flex flex-col justify-between flex-1"
+      className="p-4 sm:p-5 rounded-2xl specular-card h-full"
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-3">
-        <div>
-          <h2 className="text-base font-bold text-text tracking-tight">
-            Revision Queue
-          </h2>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Problems to review based on spaced repetition
+      <div className="flex items-start justify-between gap-3 mb-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-sm sm:text-base font-bold text-text tracking-tight">
+              Revision Queue
+            </h2>
+            {!loading && !error && hasItems && (
+              dueCount > 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-amber-700 dark:text-amber-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                  {dueCount} due
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  On schedule
+                </span>
+              )
+            )}
+          </div>
+          <p className="text-[11px] sm:text-xs text-text-secondary mt-0.5">
+            Next up via Leitner spaced repetition
           </p>
         </div>
 
-        {/* View All Button linking to /revision */}
         <Link
           to="/revision"
-          className="px-3 py-1 text-xs font-medium text-text-secondary hover:text-text bg-surface-2 border border-line rounded-lg transition-colors flex items-center gap-1.5 shrink-0"
+          className="text-xs font-medium text-accent hover:text-accent-hover transition-colors flex items-center gap-1 shrink-0 mt-0.5"
         >
           <span>View All</span>
-          <ArrowRight className="w-3 h-3" />
+          <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
-      {/* Rows Container */}
-      <div className="space-y-3">
+      {/* Hairline-Divided Feed */}
+      <div className="flex-1 flex flex-col justify-center">
         {loading ? (
-          <div className="space-y-2.5 animate-pulse">
-            {[1, 2, 3].map((i) => (
+          <div className="space-y-3 animate-pulse py-2">
+            {[1, 2, 3, 4].map((i) => (
               <div key={i} className="h-11 bg-surface-2/40 rounded-xl" />
             ))}
           </div>
         ) : error ? (
-          <div className="py-4 text-center text-xs text-text-secondary">
+          <div className="py-8 border border-line rounded-xl text-center text-xs text-text-secondary bg-surface-2/20">
             Failed to load revision queue
             {onRetry && (
               <button
                 type="button"
                 onClick={onRetry}
-                className="block mx-auto mt-1 text-accent underline"
+                className="block mx-auto mt-2 px-3 py-1 rounded-lg bg-surface-2 border border-line text-accent font-mono hover:border-accent/40 cursor-pointer"
               >
                 Retry
               </button>
             )}
           </div>
         ) : !hasItems ? (
-          <div className="py-6 border border-dashed border-line rounded-xl flex flex-col items-center justify-center p-4 text-center bg-surface-2/10">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mb-1.5">
+          <div className="py-8 border border-dashed border-line rounded-xl flex flex-col items-center justify-center p-4 text-center bg-surface-2/10">
+            <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1.5">
               <CheckCircle2 className="w-4 h-4" />
             </div>
-            <p className="text-xs font-semibold text-text">All caught up!</p>
-            <p className="text-[11px] text-text-secondary mt-0.5">
-              No problems are due for spaced repetition review right now.
+            <p className="text-xs font-semibold text-text">Queue is clear!</p>
+            <p className="text-[11px] text-text-secondary mt-0.5 max-w-[240px]">
+              Log a practice attempt to populate your spaced repetition queue.
             </p>
             <Link
               to="/problems"
-              className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-accent hover:text-accent-hover bg-accent/10 border border-accent/25 rounded-lg transition-colors"
+              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-accent hover:text-accent-hover bg-accent/10 border border-accent/25 rounded-lg transition-colors"
             >
               <span>Explore problems</span>
-              <ArrowRight className="w-3.5 h-3" />
+              <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
         ) : (
-          displayItems.map((item) => {
-            const diff = (item.difficulty || 'medium').toLowerCase();
-            const capDiff = diff.charAt(0).toUpperCase() + diff.slice(1);
-            const firstTopic =
-              Array.isArray(item.topics) && item.topics.length > 0
-                ? item.topics[0]
-                : 'Algorithms';
+          <div className="divide-y divide-line/50">
+            {displayItems.map((item) => {
+              const diff = (item.difficulty || 'medium').toLowerCase();
+              const capDiff = diff.charAt(0).toUpperCase() + diff.slice(1);
+              const firstTopic =
+                Array.isArray(item.topics) && item.topics.length > 0
+                  ? item.topics[0]
+                  : 'Algorithms';
 
-            const daysElapsed = item.daysSinceLastAttempt || 0;
-            const interval = item.intervalDays || 3;
-            let dueText = `Due in ${Math.max(1, Math.round(interval - daysElapsed))} days`;
-            let dueColor = 'text-text-secondary';
+              const { dueText, dueColor, clockColor } = getQueueRowMeta(item);
 
-            if (daysElapsed > interval) {
-              const od = Math.max(1, Math.round(daysElapsed - interval));
-              dueText = od === 1 ? 'Overdue by 1 day' : `Overdue by ${od} days`;
-              dueColor = 'text-rose-400';
-            } else if (daysElapsed >= interval) {
-              dueText = 'Due today';
-              dueColor = 'text-rose-400';
-            } else if (interval - daysElapsed <= 1) {
-              dueText = 'Due tomorrow';
-              dueColor = 'text-amber-400';
-            }
+              const diffColor =
+                diff === 'hard'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : diff === 'medium'
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-emerald-600 dark:text-emerald-400';
 
-            const isOverdue = daysElapsed > interval;
-            const isDueToday = daysElapsed >= interval;
-            const isDueTomorrow = interval - daysElapsed <= 1;
-
-            const isHard = diff === 'hard';
-            const isMedium = diff === 'medium';
-            const badgeBg = isHard
-              ? 'bg-[#ef4444]/15 text-[#ef4444] border-[#ef4444]/30'
-              : isMedium
-                ? 'bg-[#f59e0b]/15 text-[#f59e0b] border-[#f59e0b]/30'
-                : 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/30';
-
-            const clockSquircleBg = isOverdue || isDueToday
-              ? 'bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/30'
-              : isDueTomorrow
-                ? 'bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/30'
-                : 'bg-[#3b82f6]/15 text-[#60a5fa] border border-[#3b82f6]/30';
-
-            return (
-              <Link
-                key={item.id}
-                to={`/problems/${item.id}`}
-                className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-surface-2/40 border border-line-subtle hover:border-accent/40 hover:bg-surface-2/70 transition-all duration-200 group"
-              >
-                {/* Left: Squircle Clock Icon + (Title & Pills) */}
-                <div className="flex items-center gap-3 min-w-0 flex-1 pr-2">
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${clockSquircleBg}`}
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2.5 py-2.5 px-2 -mx-2 rounded-xl hover:bg-surface-2/50 transition-colors"
+                >
+                  {/* Primary Problem Link (no nested interactive elements) */}
+                  <Link
+                    to={`/problems/${item.id}`}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 group/link focus:outline-none"
                   >
-                    <Clock className="w-4 h-4 stroke-[2.2]" />
-                  </div>
+                    <Clock className={`w-4 h-4 shrink-0 ${clockColor}`} />
 
-                  <div className="min-w-0 flex-1">
-                    <span className="text-xs sm:text-sm font-semibold text-text group-hover:text-accent transition-colors truncate block">
-                      {item.title}
-                    </span>
-
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span
-                        className={`px-1.5 py-0.5 rounded-md border text-[10px] font-medium shrink-0 ${badgeBg}`}
-                      >
-                        {capDiff}
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs sm:text-[13px] font-semibold text-text group-hover/link:text-accent transition-colors truncate block">
+                        {item.title}
                       </span>
 
-                      <span className="px-1.5 py-0.5 rounded-md bg-surface border border-line text-[10px] font-mono text-text-secondary truncate max-w-[120px]">
-                        {firstTopic}
-                      </span>
+                      <div className="flex items-center gap-1.5 mt-0.5 min-w-0 overflow-hidden text-[10px] font-mono">
+                        <span className={`font-semibold shrink-0 ${diffColor}`}>
+                          {capDiff}
+                        </span>
+                        <span className="text-muted shrink-0">·</span>
+                        <span className="text-text-secondary truncate min-w-0">
+                          {firstTopic}
+                        </span>
+                        <span className="text-muted shrink-0">·</span>
+                        <span className={`font-semibold truncate ${dueColor}`}>
+                          {dueText}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  </Link>
 
-                {/* Right: Due timing + Chevron */}
-                <div className="flex items-center gap-1.5 shrink-0 text-right">
-                  <span className={`text-[11px] sm:text-xs font-mono font-medium ${dueColor}`}>
-                    {dueText}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-white transition-colors shrink-0" />
+                  {/* Quick Log Ghost Action Button */}
+                  {onQuickLog ? (
+                    <button
+                      type="button"
+                      onClick={() => onQuickLog(item)}
+                      aria-label={`Log practice attempt for ${item.title}`}
+                      title={`Log practice attempt for ${item.title}`}
+                      className="h-8 sm:h-7 px-3 sm:px-2.5 rounded-lg bg-surface-2/60 hover:bg-accent hover:text-white border border-line/70 hover:border-accent text-[11px] font-mono font-semibold text-text-secondary transition-all inline-flex items-center gap-1 shrink-0 cursor-pointer active:scale-95"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Log</span>
+                    </button>
+                  ) : (
+                    <Link
+                      to={`/problems/${item.id}`}
+                      aria-label={`Open ${item.title}`}
+                      className="p-1.5 rounded-lg text-muted hover:text-accent transition-colors shrink-0"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
                 </div>
-              </Link>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
     </SpotlightCard>

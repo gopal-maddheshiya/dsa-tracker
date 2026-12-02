@@ -1,41 +1,42 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import SpotlightCard from '../common/SpotlightCard.jsx';
 import { DonutSkeleton } from '../common/SkeletonLoader.jsx';
 
 const DIFFICULTY_CONFIG = {
   easy: {
     label: 'Easy',
-    color: '#10b981', // Emerald Green
+    color: '#10b981',
     hoverColor: '#34d399',
     glowColor: 'rgba(16, 185, 129, 0.45)',
     fillClass: 'bg-[#10b981]',
-    textClass: 'text-emerald-400',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
     dotGlow: 'shadow-[0_0_8px_rgba(52,211,153,0.6)]',
   },
   medium: {
     label: 'Medium',
-    color: '#f59e0b', // Amber
+    color: '#f59e0b',
     hoverColor: '#fbbf24',
     glowColor: 'rgba(245, 158, 11, 0.45)',
     fillClass: 'bg-[#f59e0b]',
-    textClass: 'text-amber-400',
+    textClass: 'text-amber-600 dark:text-amber-400',
     dotGlow: 'shadow-[0_0_8px_rgba(251,191,36,0.6)]',
   },
   hard: {
     label: 'Hard',
-    color: '#ef4444', // Rose Red
+    color: '#ef4444',
     hoverColor: '#f87171',
     glowColor: 'rgba(239, 68, 68, 0.45)',
     fillClass: 'bg-[#ef4444]',
-    textClass: 'text-rose-400',
+    textClass: 'text-rose-600 dark:text-rose-400',
     dotGlow: 'shadow-[0_0_8px_rgba(251,113,133,0.6)]',
   },
 };
 
 /**
- * DifficultyChart: Interactive, zero-overlap Donut Chart showing problem distribution across difficulty tiers.
- * Features bi-directional hover illumination, dynamic center HUD, and accessible filtering links.
+ * DifficultyChart: Interactive SVG Donut Chart showing tracked problem distribution across tiers.
+ * Features clickable donut segments and legend links with bidirectional hover sync.
  */
 export default function DifficultyChart({
   breakdown = [],
@@ -45,8 +46,9 @@ export default function DifficultyChart({
   onRetry = null,
 }) {
   const [hoveredTier, setHoveredTier] = useState(null);
+  const navigate = useNavigate();
 
-  // Normalize breakdown counts from backend summary
+  // Normalize difficulty breakdown from backend summary
   const diffMap = { easy: 0, medium: 0, hard: 0 };
   if (Array.isArray(breakdown)) {
     breakdown.forEach((item) => {
@@ -83,11 +85,11 @@ export default function DifficultyChart({
     },
   ];
 
-  // SVG Geometry Calculation (Zero Overlap Guaranteed)
+  // SVG Ring Geometry Calculation (Zero Overlap)
   const R = 58;
-  const C = 2 * Math.PI * R; // ~364.4247
+  const C = 2 * Math.PI * R;
   const nonZeroTiers = rows.filter((r) => r.count > 0);
-  const gap = nonZeroTiers.length > 1 ? 4.5 : 0; // Gap between segments in px along circumference
+  const gap = nonZeroTiers.length > 1 ? 4.5 : 0;
 
   let cumulativeOffset = 0;
   const segments = rows.map((row) => {
@@ -106,64 +108,67 @@ export default function DifficultyChart({
     };
   });
 
-  // Active HUD state (hovered vs default)
   const activeRow = hoveredTier ? rows.find((r) => r.key === hoveredTier) : null;
 
   return (
     <SpotlightCard
+      as="article"
       spotlightColor="rgba(245, 158, 11, 0.08)"
       borderColor="rgba(245, 158, 11, 0.28)"
-      className="p-4 sm:p-5 rounded-2xl specular-card flex flex-col justify-between h-full"
+      className="p-4 sm:p-5 rounded-2xl specular-card h-full"
+      contentClassName="card-container"
     >
-      {/* Header with Title and Total Badge */}
-      <div className="flex items-start justify-between gap-4 mb-3 sm:mb-4">
-        <div>
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3 mb-3 sm:mb-4">
+        <div className="min-w-0">
           <h2 className="text-sm sm:text-base font-bold text-text tracking-tight">
-            Difficulty Distribution
+            Difficulty Breakdown
           </h2>
           <p className="text-[11px] sm:text-xs text-text-secondary mt-0.5">
-            Solved problems by difficulty (click to filter)
+            Tracked problems by tier (click to filter)
           </p>
         </div>
 
-        {/* Total Badge */}
-        <span className="text-[10px] font-mono text-text-secondary bg-surface-2 px-2.5 py-1 rounded-full border border-line shrink-0">
+        <Link
+          to="/problems"
+          className="text-[10px] font-mono text-text-secondary hover:text-accent bg-surface-2 px-2.5 py-1 rounded-full border border-line hover:border-accent/40 transition-colors shrink-0"
+        >
           {effectiveTotal} Total
-        </span>
+        </Link>
       </div>
 
       {loading ? (
         <DonutSkeleton />
       ) : error ? (
-        <div className="py-8 border border-line rounded-xl text-center">
-          <p className="text-xs text-text-secondary">Failed to load difficulty distribution</p>
+        <div className="flex-1 min-h-[190px] border border-line rounded-xl flex flex-col items-center justify-center p-6 text-center bg-surface-2/20">
+          <p className="text-xs text-text-secondary">Failed to load difficulty breakdown</p>
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
-              className="mt-2 text-xs text-accent underline"
+              className="mt-2.5 px-3 py-1 rounded-lg bg-surface-2 border border-line text-xs font-mono text-accent hover:border-accent/40 cursor-pointer"
             >
               Retry
             </button>
           )}
         </div>
       ) : effectiveTotal === 0 ? (
-        <div className="py-8 border border-dashed border-line rounded-xl text-center space-y-1">
-          <p className="text-xs font-semibold text-text">No solved problems tracked yet</p>
-          <p className="text-[11px] text-muted">Solve and log attempts to see your difficulty distribution</p>
+        <div className="flex-1 min-h-[190px] border border-dashed border-line rounded-xl flex flex-col items-center justify-center p-6 text-center space-y-1 bg-surface-2/10">
+          <p className="text-xs font-semibold text-text">No problems tracked yet</p>
+          <p className="text-[11px] text-text-secondary">Add problems to inspect your Easy / Medium / Hard balance</p>
         </div>
       ) : (
-        /* Donut Chart + Legend Container (Zero Overlapping, Responsive) */
-        <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-around gap-6 py-2 flex-1">
-          {/* ==============================================================
-              Interactive Donut Ring Chart (Pure SVG, 60fps)
-              ============================================================== */}
+        /* Donut + Interactive Tier Legend (adapts to card width via container query) */
+        <div className="difficulty-body py-2 flex-1">
+          {/* Interactive SVG Donut Chart */}
           <div className="relative w-36 h-36 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center">
             <svg
               className="w-full h-full -rotate-90 transform overflow-visible"
               viewBox="0 0 160 160"
+              role="img"
+              aria-label={`Difficulty breakdown across ${effectiveTotal} tracked problems`}
             >
-              {/* Background Ring */}
+              {/* Track Ring */}
               <circle
                 cx="80"
                 cy="80"
@@ -171,10 +176,10 @@ export default function DifficultyChart({
                 stroke="var(--line)"
                 strokeWidth="13"
                 fill="transparent"
-                opacity="0.5"
+                opacity="0.55"
               />
 
-              {/* Segments */}
+              {/* Clickable Segments */}
               {segments.map((seg) => {
                 if (seg.visibleLen <= 0) return null;
                 const isHovered = hoveredTier === seg.key;
@@ -200,30 +205,29 @@ export default function DifficultyChart({
                     opacity={isMuted ? 0.35 : 1}
                     onMouseEnter={() => setHoveredTier(seg.key)}
                     onMouseLeave={() => setHoveredTier(null)}
+                    onClick={() => navigate(`/problems?difficulty=${seg.key}`)}
                   />
                 );
               })}
             </svg>
 
-            {/* Dynamic Center HUD (Calculated to guarantee ZERO overlapping with 102px hole) */}
+            {/* Center HUD */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-2">
               <span
-                className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight transition-colors duration-200 leading-none ${
+                className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight transition-colors duration-200 leading-none tabular-nums ${
                   activeRow ? activeRow.textClass : 'text-text'
                 }`}
               >
                 {activeRow ? activeRow.count : effectiveTotal}
               </span>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-muted mt-1 font-medium truncate max-w-[90px]">
-                {activeRow ? `${activeRow.label} (${activeRow.pct}%)` : 'Total Solved'}
+              <span className="text-[10px] font-mono uppercase tracking-wider text-muted mt-1 font-medium truncate max-w-[96px]">
+                {activeRow ? `${activeRow.label} (${activeRow.pct}%)` : 'Problems'}
               </span>
             </div>
           </div>
 
-          {/* ==============================================================
-              Interactive Legend (Bi-directional hover & filter link)
-              ============================================================== */}
-          <div className="w-full sm:flex-1 max-w-xs space-y-2.5">
+          {/* Interactive Legend Rows */}
+          <div className="difficulty-legend space-y-2">
             {rows.map((row) => {
               const isHovered = hoveredTier === row.key;
               const isMuted = hoveredTier && !isHovered;
@@ -234,15 +238,16 @@ export default function DifficultyChart({
                   to={`/problems?difficulty=${row.key}`}
                   onMouseEnter={() => setHoveredTier(row.key)}
                   onMouseLeave={() => setHoveredTier(null)}
-                  className={`flex flex-col gap-1 px-3 py-2 rounded-xl border transition-all duration-200 group ${
+                  onFocus={() => setHoveredTier(row.key)}
+                  onBlur={() => setHoveredTier(null)}
+                  className={`flex flex-col gap-1.5 px-3 py-2 rounded-xl border transition-all duration-200 group ${
                     isHovered
-                      ? 'bg-surface-2 border-line shadow-xs scale-[1.02]'
-                      : 'border-line/40 hover:bg-surface-2/60 hover:border-line'
-                  } ${isMuted ? 'opacity-40' : 'opacity-100'}`}
-                  title={`Filter ${row.label} problems (${row.count} solved)`}
+                      ? 'bg-surface-2/80 border-line/70 shadow-xs'
+                      : 'border-transparent hover:bg-surface-2/50'
+                  } ${isMuted ? 'opacity-45' : 'opacity-100'}`}
+                  title={`Filter ${row.label} problems (${row.count} tracked)`}
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    {/* Left: Indicator Dot & Name */}
+                  <div className="flex items-center justify-between text-xs gap-2">
                     <div className="flex items-center gap-2">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${row.fillClass} ${
@@ -254,22 +259,22 @@ export default function DifficultyChart({
                       </span>
                     </div>
 
-                    {/* Right: Numbers */}
-                    <div className="flex items-center gap-2 font-mono text-[11px]">
+                    <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
                       <span className="text-text-secondary">
-                        {row.count} / {effectiveTotal}
+                        {row.count}
                       </span>
                       <span className={`font-bold ${isHovered ? row.textClass : 'text-text'}`}>
                         {row.pct}%
                       </span>
+                      <ArrowRight className="w-3 h-3 text-muted opacity-0 group-hover:opacity-100 group-hover:text-accent transition-all -ml-1" />
                     </div>
                   </div>
 
                   {/* Micro Progress Bar */}
-                  <div className="w-full h-1.5 rounded-full bg-surface-2 overflow-hidden border border-line-subtle/50 mt-0.5">
+                  <div className="w-full h-1.5 rounded-full bg-surface-2 overflow-hidden border border-line-subtle/50">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${row.fillClass}`}
-                      style={{ width: `${row.pct}%` }}
+                      style={{ width: `${row.count > 0 ? Math.max(4, row.pct) : 0}%` }}
                     />
                   </div>
                 </Link>

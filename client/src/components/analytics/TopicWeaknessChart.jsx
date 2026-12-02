@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import SpotlightCard from '../common/SpotlightCard.jsx';
 import {
@@ -11,99 +11,60 @@ import {
   Code,
   BookOpen,
   ArrowRight,
+  GitBranch,
+  Type,
+  Cpu,
 } from 'lucide-react';
 
 /**
- * Helper to match any topic string to a recognizable icon and visual theme
+ * Resolve clean Lucide icon per DSA topic name (consistent across all OS/browsers).
  */
-function getTopicVisual(topicName = '') {
+function getTopicIcon(topicName = '') {
   const norm = topicName.toLowerCase().trim();
+  if (norm.includes('array') || norm.includes('matrix')) return Grid;
+  if (norm.includes('string')) return Type;
+  if (norm.includes('link')) return Link2;
+  if (norm.includes('tree') || norm.includes('bst')) return GitBranch;
+  if (norm.includes('graph') || norm.includes('trie')) return Share2;
+  if (norm.includes('dynamic') || norm === 'dp') return Cpu;
+  if (norm.includes('greedy')) return Zap;
+  if (norm.includes('stack') || norm.includes('queue') || norm.includes('heap')) return Layers;
+  if (norm.includes('search') || norm.includes('pointer') || norm.includes('sliding')) return Search;
+  return Code;
+}
 
-  if (norm.includes('array')) {
+/**
+ * Determine semantic color styling purely from actual performance / struggle metrics.
+ * Prevents misleading color assignments (e.g., showing red for a 100% mastered topic).
+ */
+export function getPerformanceTheme(strugglePct) {
+  if (strugglePct >= 50) {
     return {
-      iconBg: 'bg-[#0f766e]/30 text-[#14b8a6]',
-      barColor: 'bg-[#10b981]',
-      pctColor: 'text-[#10b981]',
-      Icon: Grid,
+      barClass: 'bg-rose-500',
+      textClass: 'text-rose-600 dark:text-rose-400',
+      badgeBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+      iconBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
     };
   }
-  if (norm.includes('string')) {
+  if (strugglePct >= 20) {
     return {
-      iconBg: 'bg-[#1e40af]/30 text-[#60a5fa]',
-      barColor: 'bg-[#3b82f6]',
-      pctColor: 'text-[#10b981]',
-      symbol: 'T',
+      barClass: 'bg-amber-500',
+      textClass: 'text-amber-600 dark:text-amber-400',
+      badgeBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+      iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
     };
   }
-  if (norm.includes('link')) {
-    return {
-      iconBg: 'bg-[#92400e]/30 text-[#fbbf24]',
-      barColor: 'bg-[#f59e0b]',
-      pctColor: 'text-text-secondary',
-      Icon: Link2,
-    };
-  }
-  if (norm.includes('tree') || norm.includes('bst')) {
-    return {
-      iconBg: 'bg-[#065f46]/30 text-[#34d399]',
-      barColor: 'bg-[#a855f7]',
-      pctColor: 'text-text-secondary',
-      symbol: '🌲',
-    };
-  }
-  if (norm.includes('graph')) {
-    return {
-      iconBg: 'bg-[#991b1b]/30 text-[#f87171]',
-      barColor: 'bg-[#ef4444]',
-      pctColor: 'text-[#ef4444]',
-      Icon: Share2,
-    };
-  }
-  if (norm.includes('dynamic') || norm === 'dp') {
-    return {
-      iconBg: 'bg-[#1d4ed8]/30 text-[#93c5fd]',
-      barColor: 'bg-[#38bdf8]',
-      pctColor: 'text-[#ef4444]',
-      symbol: 'Σ',
-    };
-  }
-  if (norm.includes('greedy')) {
-    return {
-      iconBg: 'bg-[#854d0e]/30 text-[#fde047]',
-      barColor: 'bg-[#eab308]',
-      pctColor: 'text-text-secondary',
-      Icon: Zap,
-    };
-  }
-  if (norm.includes('stack') || norm.includes('queue')) {
-    return {
-      iconBg: 'bg-[#9d174d]/30 text-[#f472b6]',
-      barColor: 'bg-[#ec4899]',
-      pctColor: 'text-text-secondary',
-      Icon: Layers,
-    };
-  }
-  if (norm.includes('search')) {
-    return {
-      iconBg: 'bg-[#6b21a8]/30 text-[#c084fc]',
-      barColor: 'bg-[#8b5cf6]',
-      pctColor: 'text-text-secondary',
-      Icon: Search,
-    };
-  }
-
-  // Default fallback for any other custom topic
   return {
-    iconBg: 'bg-surface-2 text-text-secondary',
-    barColor: 'bg-[#3b82f6]',
-    pctColor: 'text-text-secondary',
-    Icon: Code,
+    barClass: 'bg-emerald-500',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
+    badgeBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+    iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
   };
 }
 
 /**
- * TopicWeaknessChart: Real topic-wise performance derived from user's attempt records.
- * Every row is an interactive link that filters the problem catalog by that topic.
+ * TopicWeaknessChart: Topic performance radar with interactive view toggle
+ * ("Needs Focus" vs "Most Practiced"), dynamic severity color coding, and clickable filter links.
  */
 export default function TopicWeaknessChart({
   topics = [],
@@ -111,52 +72,111 @@ export default function TopicWeaknessChart({
   error = null,
   onRetry = null,
 }) {
+  const [sortMode, setSortMode] = useState('struggle'); // 'struggle' | 'practiced'
+
   const hasData = Array.isArray(topics) && topics.length > 0;
-  // Display up to 9 topics
-  const displayTopics = hasData ? topics.slice(0, 9) : [];
+
+  const displayTopics = useMemo(() => {
+    if (!hasData) return [];
+    const copy = [...topics];
+    if (sortMode === 'practiced') {
+      copy.sort((a, b) => {
+        if ((b.totalAttempts || 0) !== (a.totalAttempts || 0)) {
+          return (b.totalAttempts || 0) - (a.totalAttempts || 0);
+        }
+        return (a.struggleRatio || 0) - (b.struggleRatio || 0);
+      });
+    } else {
+      copy.sort((a, b) => {
+        if ((b.struggleRatio || 0) !== (a.struggleRatio || 0)) {
+          return (b.struggleRatio || 0) - (a.struggleRatio || 0);
+        }
+        return (b.totalAttempts || 0) - (a.totalAttempts || 0);
+      });
+    }
+    return copy.slice(0, 8);
+  }, [topics, hasData, sortMode]);
 
   return (
     <SpotlightCard
+      as="article"
       spotlightColor="rgba(237, 134, 65, 0.08)"
       borderColor="rgba(237, 134, 65, 0.28)"
-      className="p-4 sm:p-4.5 rounded-2xl specular-card flex flex-col justify-between h-full"
+      className="p-4 sm:p-5 rounded-2xl specular-card"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-3">
-        <div>
+      {/* Header with Interactive View Switcher & View All link */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="min-w-0">
           <h2 className="text-sm sm:text-base font-bold text-text tracking-tight">
-            Top Struggling Topics
+            {sortMode === 'struggle' ? 'Topic Focus Radar' : 'Most Practiced Topics'}
           </h2>
           <p className="text-[11px] sm:text-xs text-text-secondary mt-0.5">
-            Topics with highest struggle rate (click to filter)
+            {sortMode === 'struggle'
+              ? 'Topics ranked by struggle rate (click any topic to filter problems)'
+              : 'Topics ranked by total attempt volume & stability'}
           </p>
         </div>
 
-        <Link
-          to="/problems"
-          className="text-xs text-accent hover:text-accent-hover flex items-center gap-1 transition-colors shrink-0 font-medium"
-        >
-          <span>View All</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
+        <div className="flex items-center justify-between gap-2.5 w-full sm:w-auto shrink-0">
+          {/* Interactive View Mode Toggle */}
+          <div
+            role="group"
+            aria-label="Topic radar view mode"
+            className="grid grid-cols-2 sm:inline-flex flex-1 sm:flex-initial items-center p-0.5 rounded-xl bg-surface-2/80 border border-line"
+          >
+            <button
+              type="button"
+              aria-pressed={sortMode === 'struggle'}
+              onClick={() => setSortMode('struggle')}
+              className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono font-semibold transition-all cursor-pointer text-center ${
+                sortMode === 'struggle'
+                  ? 'bg-surface text-text shadow-xs border border-line/80'
+                  : 'text-text-secondary hover:text-text border border-transparent'
+              }`}
+            >
+              Needs Focus
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortMode === 'practiced'}
+              onClick={() => setSortMode('practiced')}
+              className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono font-semibold transition-all cursor-pointer text-center ${
+                sortMode === 'practiced'
+                  ? 'bg-surface text-text shadow-xs border border-line/80'
+                  : 'text-text-secondary hover:text-text border border-transparent'
+              }`}
+            >
+              Most Practiced
+            </button>
+          </div>
+
+          <Link
+            to="/analytics"
+            className="text-xs text-accent hover:text-accent-hover flex items-center gap-1 transition-colors shrink-0 font-medium"
+          >
+            <span className="hidden sm:inline">Deep Matrix</span>
+            <span className="sm:hidden">Matrix</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
       </div>
 
-      {/* Rows Container */}
-      <div className="space-y-2.5 flex-1 flex flex-col justify-center">
+      {/* Content Area */}
+      <div>
         {loading ? (
-          <div className="space-y-3 animate-pulse">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 animate-pulse">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="h-8 bg-surface-2/40 rounded-xl" />
+              <div key={i} className="h-12 bg-surface-2/40 rounded-xl" />
             ))}
           </div>
         ) : error ? (
-          <div className="py-8 text-center text-xs text-text-secondary">
+          <div className="py-8 border border-line rounded-xl text-center text-xs text-text-secondary bg-surface-2/20">
             Failed to load topic performance
             {onRetry && (
               <button
                 type="button"
                 onClick={onRetry}
-                className="block mx-auto mt-2 text-accent underline"
+                className="block mx-auto mt-2 px-3 py-1 rounded-lg bg-surface-2 border border-line text-accent font-mono hover:border-accent/40 cursor-pointer"
               >
                 Retry
               </button>
@@ -169,69 +189,69 @@ export default function TopicWeaknessChart({
             </div>
             <p className="text-xs font-medium text-text">No topic data yet</p>
             <p className="text-[11px] text-text-secondary mt-0.5 max-w-xs">
-              Log attempts on your problems to unlock performance analytics per topic.
+              Log practice attempts on your problems to uncover struggle ratios and mastery signals per topic.
             </p>
           </div>
         ) : (
-          displayTopics.map((item, idx) => {
-            const visual = getTopicVisual(item.topic);
-            const { Icon, symbol } = visual;
-            const total = item.totalAttempts || 1;
-            const solved = Math.max(0, total - (item.struggledCount || 0));
-            const pct = Math.min(100, Math.round((solved / total) * 100));
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2.5">
+            {displayTopics.map((item) => {
+              const Icon = getTopicIcon(item.topic);
+              const total = Math.max(1, item.totalAttempts || 0);
+              const struggled = Math.max(0, item.struggledCount || 0);
+              const cleanCount = Math.max(0, total - struggled);
 
-            return (
-              <Link
-                key={item.topic}
-                to={`/problems?topic=${encodeURIComponent(item.topic)}`}
-                className="flex items-center gap-2.5 sm:gap-4 py-1 px-2 -mx-2 rounded-xl hover:bg-surface-2/40 transition-colors group"
-                title={`Filter problems by ${item.topic}`}
-              >
-                {/* Mobile Rank Number Badge (Screen 2) */}
-                <div className="sm:hidden w-6 h-6 rounded-full bg-surface-2 border border-line text-text-secondary text-xs font-mono font-bold flex items-center justify-center shrink-0">
-                  {idx + 1}
-                </div>
+              const strugglePct = Math.min(100, Math.round((struggled / total) * 100));
+              const stabilityPct = Math.max(0, 100 - strugglePct);
+              const theme = getPerformanceTheme(strugglePct);
 
-                {/* Desktop Circular Icon Badge */}
-                <div
-                  className={`hidden sm:flex w-7 h-7 rounded-full items-center justify-center shrink-0 ${visual.iconBg}`}
+              const barPct = sortMode === 'struggle' ? strugglePct : stabilityPct;
+              const displayPct = sortMode === 'struggle' ? `${strugglePct}%` : `${stabilityPct}%`;
+              const evidenceText =
+                sortMode === 'struggle'
+                  ? `${struggled}/${total} struggled`
+                  : `${cleanCount}/${total} steady`;
+
+              return (
+                <Link
+                  key={item.topic}
+                  to={`/problems?topic=${encodeURIComponent(item.topic)}`}
+                  className="flex items-center gap-3 p-2.5 rounded-xl border border-transparent hover:border-line/60 hover:bg-surface-2/55 transition-all group min-w-0"
+                  title={`${item.topic}: ${struggled} struggled out of ${total} attempts (click to filter)`}
                 >
-                  {Icon ? (
-                    <Icon className="w-3.5 h-3.5 stroke-[2.2]" />
-                  ) : (
-                    <span className="text-xs font-bold leading-none">
-                      {symbol}
-                    </span>
-                  )}
-                </div>
-
-                {/* Topic Title */}
-                <span className="w-24 sm:w-36 text-xs font-medium text-text group-hover:text-accent transition-colors truncate shrink-0">
-                  {item.topic}
-                </span>
-
-                {/* Rounded Progress Bar */}
-                <div className="flex-1 h-2.5 sm:h-3 rounded-full bg-surface-2 overflow-hidden border border-line-subtle min-w-[50px] max-w-sm sm:max-w-md">
+                  {/* Topic Icon Squircle */}
                   <div
-                    className={`h-full rounded-full transition-all duration-700 ${visual.barColor}`}
-                    style={{ width: `${Math.max(6, pct)}%` }}
-                  />
-                </div>
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${theme.iconBg}`}
+                  >
+                    <Icon className="w-4 h-4 stroke-[2.1]" />
+                  </div>
 
-                {/* Evidence e.g. 42 / 50 */}
-                <span className="hidden xs:inline-block w-12 sm:w-16 text-right text-xs font-mono text-text-secondary shrink-0">
-                  {solved} / {total}
-                </span>
+                  {/* Topic Name & Progress Meter */}
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-text group-hover:text-accent transition-colors truncate">
+                        {item.topic}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0 font-mono text-[11px] tabular-nums">
+                        <span className="text-text-secondary text-[10px]">
+                          {evidenceText}
+                        </span>
+                        <span className={`font-bold ${theme.textClass}`}>
+                          {displayPct}
+                        </span>
+                      </div>
+                    </div>
 
-                {/* Percentage */}
-                <span
-                  className={`w-9 sm:w-12 text-right text-xs font-mono font-bold shrink-0 ${visual.pctColor}`}
-                >
-                  {pct}%
-                </span>
-              </Link>
-            );
-          })
+                    <div className="w-full h-1.5 rounded-full bg-surface-2 overflow-hidden border border-line-subtle/50">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${theme.barClass}`}
+                        style={{ width: `${barPct > 0 ? Math.max(5, barPct) : 3}%` }}
+                      />
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         )}
       </div>
     </SpotlightCard>

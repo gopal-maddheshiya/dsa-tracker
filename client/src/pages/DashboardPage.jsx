@@ -1,74 +1,75 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, ArrowRight, RotateCw } from 'lucide-react';
+import {
+  Plus,
+  ArrowRight,
+  RotateCw,
+  CheckCircle2,
+  Sparkles,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationContext';
 import {
   getSummary,
   getTopics,
   getTrend,
   getHeatmap,
   getRevisionQueue,
+  getAdvanced,
 } from '../api/analytics.api.js';
-import StatCard from '../components/analytics/StatCard.jsx';
+import problemsApi from '../api/problems.api.js';
+import { toUtcDateString } from '../lib/analyticsUtils.js';
+import { getRevisionTimingState } from '../lib/revisionUtils.js';
+import DailyFocusCard from '../components/analytics/DailyFocusCard.jsx';
+import TelemetryMatrix from '../components/analytics/TelemetryMatrix.jsx';
 import TrendChart from '../components/analytics/TrendChart.jsx';
 import DifficultyChart from '../components/analytics/DifficultyChart.jsx';
 import TopicWeaknessChart from '../components/analytics/TopicWeaknessChart.jsx';
-import HeatmapGrid from '../components/analytics/HeatmapGrid.jsx';
+import HeatmapGrid, { computeCurrentStreak } from '../components/analytics/HeatmapGrid.jsx';
 import RevisionQueuePreview from '../components/analytics/RevisionQueuePreview.jsx';
+import ProblemFormModal from '../components/problems/ProblemFormModal.jsx';
+import AttemptFormModal from '../components/problems/AttemptFormModal.jsx';
 
 /**
- * DashboardPage: Central productivity cockpit for DSA preparation.
- * 100% dynamically wired to real backend endpoints and user data:
- * - Real user greeting from Auth Context
- * - Real KPI numbers from /api/analytics/summary
- * - Real solve trend over 12 weeks from /api/analytics/trend
- * - Real problem distribution across tiers
- * - Real topic performance with clickable filters
- * - Real 84-day daily consistency heatmap
- * - Real Leitner revision queue candidates linking directly to problem detail views
+ * DashboardPage: Signature Studio Cockpit for DSA preparation.
+ * Combines Hero Daily Mission (Daily Goal ring + Priority #1 launcher),
+ * Unified Telemetry Matrix with SVG sparklines, and streamlined analytics cards.
  */
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { refreshNotifications } = useNotifications();
 
-  // Independent section states to guarantee resilient loading
-  const [summaryState, setSummaryState] = useState({
-    data: null,
-    loading: true,
-    error: null,
-  });
-
-  const [topicsState, setTopicsState] = useState({
-    data: [],
-    loading: true,
-    error: null,
-  });
-
-  const [trendState, setTrendState] = useState({
-    data: [],
-    loading: true,
-    error: null,
-  });
-
-  const [heatmapState, setHeatmapState] = useState({
-    data: [],
-    loading: true,
-    error: null,
-  });
-
-  const [revisionState, setRevisionState] = useState({
-    data: [],
-    loading: true,
-    error: null,
-  });
+  const [summaryState, setSummaryState] = useState({ data: null, loading: true, error: null });
+  const [topicsState, setTopicsState] = useState({ data: [], loading: true, error: null });
+  const [trendState, setTrendState] = useState({ data: [], loading: true, error: null });
+  const [heatmapState, setHeatmapState] = useState({ data: [], loading: true, error: null });
+  const [revisionState, setRevisionState] = useState({ data: [], loading: true, error: null });
+  const [advancedData, setAdvancedData] = useState(null);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isAddProblemOpen, setIsAddProblemOpen] = useState(false);
+  const [quickLogItem, setQuickLogItem] = useState(null);
+  const [actionToast, setActionToast] = useState(null);
+
   const isMountedRef = useRef(true);
+  const isBusyRef = useRef(false);
+  const toastTimerRef = useRef(null);
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
+  }, []);
+
+  const showToast = useCallback((message) => {
+    if (!isMountedRef.current) return;
+    setActionToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      if (isMountedRef.current) setActionToast(null);
+    }, 3500);
   }, []);
 
   const fetchSummaryData = useCallback(async () => {
@@ -121,49 +122,123 @@ export default function DashboardPage() {
     }
   }, []);
 
+  const fetchAdvancedData = useCallback(async () => {
+    try {
+      const res = await getAdvanced({ scope: 'all' });
+      if (isMountedRef.current && res?.data) {
+        setAdvancedData(res.data);
+      }
+    } catch {
+      // Optional telemetry enrichment — fail silently without interrupting core cockpit
+    }
+  }, []);
+
   const loadDashboard = useCallback(async () => {
+    if (isBusyRef.current) return;
+    isBusyRef.current = true;
     if (isMountedRef.current) setIsRefreshing(true);
-    await Promise.allSettled([
-      fetchSummaryData(),
-      fetchTopicsData(),
-      fetchTrendData(),
-      fetchHeatmapData(),
-      fetchRevisionData(),
-    ]);
-    if (isMountedRef.current) setIsRefreshing(false);
+
+    try {
+      await Promise.allSettled([
+        fetchSummaryData(),
+        fetchTopicsData(),
+        fetchTrendData(),
+        fetchHeatmapData(),
+        fetchRevisionData(),
+        fetchAdvancedData(),
+      ]);
+    } finally {
+      isBusyRef.current = false;
+      if (isMountedRef.current) setIsRefreshing(false);
+    }
   }, [
     fetchSummaryData,
     fetchTopicsData,
     fetchTrendData,
     fetchHeatmapData,
     fetchRevisionData,
+    fetchAdvancedData,
   ]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
 
-  const summary = summaryState.data;
+  // Inline problem creation from Dashboard header/mission card
+  const handleCreateProblem = async (problemData) => {
+    await problemsApi.createProblem(problemData);
+    showToast(`Added "${problemData.title}" to your collection`);
+    await Promise.allSettled([loadDashboard(), refreshNotifications?.()]);
+  };
 
-  // Real calculations directly from backend statistics
+  // Inline practice attempt logging from Hero Mission or Revision Queue
+  const handleQuickLogSubmit = async (attemptData) => {
+    if (!quickLogItem) return;
+    const problemTitle = quickLogItem.title;
+    await problemsApi.createAttempt(quickLogItem.id, attemptData);
+    showToast(`Logged practice for "${problemTitle}"`);
+    await Promise.allSettled([loadDashboard(), refreshNotifications?.()]);
+  };
+
+  const summary = summaryState.data;
   const totalProblems = summary?.totalProblems ?? 0;
   const totalSolved = summary?.totalSolved ?? 0;
   const totalAttempted = summary?.totalAttempted ?? 0;
-  const inProgress = Math.max(0, totalAttempted - totalSolved);
-  const notSolved = Math.max(0, totalProblems - totalSolved);
 
-  const solvedPct = totalProblems > 0 ? Math.round((totalSolved / totalProblems) * 100) : 0;
-  const inProgressPct = totalProblems > 0 ? Math.round((inProgress / totalProblems) * 100) : 0;
-  const notSolvedPct = totalProblems > 0 ? Math.round((notSolved / totalProblems) * 100) : 0;
-
-  const successRate =
+  const successRateNum =
     totalAttempted > 0
-      ? ((totalSolved / totalAttempted) * 100).toFixed(1)
-      : totalProblems > 0
-        ? ((totalSolved / totalProblems) * 100).toFixed(1)
-        : '0.0';
+      ? (totalSolved / totalAttempted) * 100
+      : 0;
+  const successRate = successRateNum.toFixed(1);
 
-  // Time-aware greeting
+  const diffMixSubtext = useMemo(() => {
+    const breakdown = summary?.difficultyBreakdown;
+    if (!Array.isArray(breakdown) || totalProblems === 0) return 'No problems yet';
+    const counts = { easy: 0, medium: 0, hard: 0 };
+    breakdown.forEach((b) => {
+      const key = (b.difficulty || '').toLowerCase();
+      if (counts[key] !== undefined) counts[key] = Number(b.count) || 0;
+    });
+    return `${counts.easy}E · ${counts.medium}M · ${counts.hard}H`;
+  }, [summary?.difficultyBreakdown, totalProblems]);
+
+  // Live Today Count, Current Streak, and 7-Day Attempts from Heatmap
+  const { currentStreak, recent7Attempts, todayAttempts } = useMemo(() => {
+    const now = new Date();
+    const localToday = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const todayKey = toUtcDateString(localToday);
+    const streak = computeCurrentStreak(heatmapState.data, localToday);
+
+    const recentDateKeys = new Set();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(localToday);
+      d.setUTCDate(d.getUTCDate() - i);
+      recentDateKeys.add(toUtcDateString(d));
+    }
+
+    let todayCount = 0;
+    const weeklySum = (heatmapState.data || []).reduce((acc, item) => {
+      if (item?.date === todayKey) {
+        todayCount += Number(item.count) || 0;
+      }
+      if (item?.date && recentDateKeys.has(item.date)) {
+        return acc + (Number(item.count) || 0);
+      }
+      return acc;
+    }, 0);
+
+    return { currentStreak: streak, recent7Attempts: weeklySum, todayAttempts: todayCount };
+  }, [heatmapState.data]);
+
+  const queueItems = revisionState.data || [];
+  const topRevisionItem = queueItems.length > 0 ? queueItems[0] : null;
+  const dueReviewCount = useMemo(() => {
+    return queueItems.filter((item) => {
+      const timing = getRevisionTimingState(item?.daysSinceLastAttempt, item?.intervalDays);
+      return timing.state === 'due' || timing.state === 'overdue';
+    }).length;
+  }, [queueItems]);
+
   const currentHour = new Date().getHours();
   const timeGreeting =
     currentHour < 12
@@ -173,94 +248,102 @@ export default function DashboardPage() {
         : 'Good evening';
   const firstName = user?.name ? user.name.split(' ')[0] : 'Developer';
 
+  const contextSubtitle = [user?.targetRole, user?.preferredLanguage ? `${user.preferredLanguage} Track` : null]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
-    <div className="space-y-4 sm:space-y-6 pb-12">
+    <div className="space-y-5 sm:space-y-6 pb-10">
+      {/* Live Feedback Toast Banner */}
+      {actionToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium shadow-xs"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{actionToast}</span>
+        </div>
+      )}
+
       {/* ==============================================================
-          1. HEADER: Dynamic Greeting + Action Controls + Quote Card
+          BAND 1: CLEAN EDITORIAL STUDIO HEADER
           ============================================================== */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
         <div>
-          <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-text flex items-center gap-2">
-            <span className="bg-gradient-to-r from-text via-text to-text-secondary bg-clip-text text-transparent">{timeGreeting}, {firstName}!</span>
-            <span role="img" aria-label="wave">
-              👋
-            </span>
+          <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-text leading-tight">
+            {timeGreeting}, {firstName}
           </h1>
-          <p className="text-xs sm:text-sm text-text-secondary mt-1">
-            Keep solving. Consistency today builds confidence tomorrow.
+          <p className="text-xs sm:text-[13px] text-text-secondary mt-0.5 font-normal">
+            {contextSubtitle || 'Algorithmic practice overview & Leitner spaced repetition schedule'}
           </p>
         </div>
 
-        {/* Action Controls: Single Row on All Screen Sizes */}
-        <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-          {/* Primary Action: Add Problem */}
-          <Link
-            to="/problems?action=add"
-            className="flex-1 sm:flex-initial h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 text-xs font-semibold text-white bg-gradient-to-b from-accent to-accent-hover hover:brightness-110 rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_12px_rgba(237,134,65,0.35)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_20px_rgba(237,134,65,0.5)] whitespace-nowrap"
+        {/* Tactile Action Controls */}
+        <div className="flex items-center gap-2 sm:gap-2.5 w-full md:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsAddProblemOpen(true)}
+            className="flex-1 md:flex-initial h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-semibold text-white bg-gradient-to-b from-accent to-accent-hover hover:brightness-110 rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_10px_rgba(237,134,65,0.3)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_4px_16px_rgba(237,134,65,0.45)] whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
             <span>Add Problem</span>
-          </Link>
+          </button>
 
-          {/* Secondary Action: Review Due */}
           <Link
             to="/revision"
-            className="h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 text-xs font-medium text-text-secondary hover:text-text bg-surface hover:bg-surface-hover border border-line hover:border-line-hover rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] whitespace-nowrap shrink-0"
+            className="h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs font-medium text-text-secondary hover:text-text bg-surface hover:bg-surface-hover border border-line rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle whitespace-nowrap shrink-0"
           >
-            <span>Review Due</span>
+            <span>Review Queue</span>
+            {dueReviewCount > 0 && (
+              <span className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                {dueReviewCount}
+              </span>
+            )}
             <ArrowRight className="w-3.5 h-3.5 text-muted shrink-0" />
           </Link>
 
-          {/* Refresh Action */}
           <button
             type="button"
             onClick={loadDashboard}
             disabled={isRefreshing}
-            className="w-10 h-10 sm:w-9 sm:h-9 p-0 inline-flex items-center justify-center rounded-xl bg-surface hover:bg-surface-hover border border-line hover:border-line-hover text-text-secondary hover:text-text transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] disabled:opacity-50 shrink-0 cursor-pointer"
-            title="Refresh analytics data"
-            aria-label="Refresh analytics data"
+            className="w-10 h-10 sm:w-9 sm:h-9 p-0 inline-flex items-center justify-center rounded-xl bg-surface hover:bg-surface-hover border border-line text-text-secondary hover:text-text transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle disabled:opacity-50 shrink-0 cursor-pointer"
+            title="Refresh dashboard telemetry"
+            aria-label="Refresh dashboard telemetry"
           >
             <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-accent' : ''}`} />
           </button>
-
-          {/* Motivational Quote Box (Desktop XL only) */}
-          <div className="hidden xl:flex items-center gap-2.5 h-9 px-3.5 rounded-xl bg-surface-2/70 border border-line/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] shrink-0">
-            <div className="w-5 h-5 rounded-md bg-accent/15 text-accent flex items-center justify-center font-bold text-xs shrink-0">
-              “
-            </div>
-            <p className="text-xs text-text-secondary font-medium whitespace-nowrap">
-              “A little progress each day adds up to big results.”
-            </p>
-          </div>
         </div>
       </div>
 
-      {/* Onboarding Hero Banner for First-Time Users */}
-      {!summaryState.loading && totalProblems === 0 && (
-        <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-accent/15 via-surface to-surface border border-accent/30 shadow-elevated animate-in fade-in duration-300">
+      {/* Onboarding Hero Banner (First-Time Users) */}
+      {!summaryState.loading && !summaryState.error && totalProblems === 0 && (
+        <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-accent/15 via-surface to-surface border border-accent/30 shadow-elevated">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5 max-w-xl">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-accent/20 text-accent border border-accent/30">
-                <span>✨ Quick Start</span>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-accent">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>QUICK START</span>
               </div>
               <h2 className="text-base sm:text-lg font-bold text-text tracking-tight">
                 Welcome to your DSA Practice Cockpit
               </h2>
               <p className="text-xs text-text-secondary leading-relaxed">
-                Add your first problem by pasting a link from LeetCode or GeeksforGeeks. Details like Title, Difficulty, and Topics will auto-fill instantly, and the Leitner spaced repetition engine will automatically prioritize your revision reviews!
+                Paste any LeetCode or GeeksforGeeks link to auto-fill Title, Difficulty, and Topics, then let spaced repetition schedule your reviews automatically.
               </p>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <Link
-                to="/problems?action=add"
-                className="h-9 px-4 inline-flex items-center gap-1.5 text-xs font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl shadow-xs transition-all active:scale-95"
+            <div className="flex items-center gap-2.5 w-full md:w-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsAddProblemOpen(true)}
+                className="flex-1 md:flex-initial h-10 md:h-9 px-4 inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add First Problem</span>
-              </Link>
+              </button>
               <Link
                 to="/problems"
-                className="h-9 px-3.5 inline-flex items-center gap-1 text-xs font-mono font-medium bg-surface-2 hover:bg-surface-hover text-text border border-line rounded-xl transition-all active:scale-95"
+                className="flex-1 md:flex-initial h-10 md:h-9 px-3.5 inline-flex items-center justify-center gap-1 text-xs font-mono font-medium bg-surface-2 hover:bg-surface-hover text-text border border-line rounded-xl transition-all active:scale-95"
               >
                 <span>Browse Repository</span>
                 <ArrowRight className="w-3.5 h-3.5 text-muted" />
@@ -271,59 +354,47 @@ export default function DashboardPage() {
       )}
 
       {/* ==============================================================
-          2. TOP 4 KPI CARDS: Tracked Problems, Practice Attempts, Solved Problems, Success Rate (Screen 1)
+          BAND 2: HERO DAILY MISSION + UNIFIED TELEMETRY MATRIX
           ============================================================== */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-stagger-1">
-        {/* Card 1: Tracked Problems */}
-        <StatCard
-          label="Tracked Problems"
-          value={totalProblems}
-          subtext="In collection"
-          badgeType="tracked"
-          loading={summaryState.loading}
-          error={summaryState.error}
-          onRetry={fetchSummaryData}
-        />
+      <section aria-label="Daily Mission and Telemetry" className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch animate-stagger-1">
+        <div className="xl:col-span-7 flex flex-col">
+          <DailyFocusCard
+            dailyGoal={user?.dailyGoal || 2}
+            todayAttempts={todayAttempts}
+            streak={currentStreak}
+            dueCount={dueReviewCount}
+            topItem={topRevisionItem}
+            totalProblems={totalProblems}
+            loading={revisionState.loading && summaryState.loading}
+            onQuickLog={(item) => setQuickLogItem(item)}
+            onAddProblem={() => setIsAddProblemOpen(true)}
+          />
+        </div>
 
-        {/* Card 2: Practice Attempts */}
-        <StatCard
-          label="Practice Attempts"
-          value={totalAttempted}
-          subtext="Total sessions"
-          badgeType="attempts"
-          loading={summaryState.loading}
-          error={summaryState.error}
-          onRetry={fetchSummaryData}
-        />
-
-        {/* Card 3: Solved Problems */}
-        <StatCard
-          label="Solved Problems"
-          value={totalSolved}
-          subtext="Successful solutions"
-          badgeType="solved"
-          loading={summaryState.loading}
-          error={summaryState.error}
-          onRetry={fetchSummaryData}
-        />
-
-        {/* Card 4: Success Rate */}
-        <StatCard
-          label="Success Rate"
-          value={`${successRate}%`}
-          subtext="Overall accuracy"
-          badgeType="success"
-          loading={summaryState.loading}
-          error={summaryState.error}
-          onRetry={fetchSummaryData}
-        />
-      </div>
+        <div className="xl:col-span-5 flex flex-col">
+          <TelemetryMatrix
+            totalProblems={totalProblems}
+            totalAttempted={totalAttempted}
+            totalSolved={totalSolved}
+            successRate={successRate}
+            successRateNum={successRateNum}
+            diffMixSubtext={diffMixSubtext}
+            recent7Attempts={recent7Attempts}
+            firstTryAccuracyPct={advancedData?.accuracyMetrics?.firstTryAccuracyPct ?? null}
+            avgSolveTimeMinutes={advancedData?.timeStats?.avgSolveTimeMinutes ?? null}
+            trendData={trendState.data}
+            loading={summaryState.loading}
+            error={summaryState.error}
+            onRetry={fetchSummaryData}
+          />
+        </div>
+      </section>
 
       {/* ==============================================================
-          3. MIDDLE ROW: Solving Progress (60%) + Problems by Difficulty (40%)
+          BAND 3: SOLVE VELOCITY + STREAMLINED REVISION QUEUE
           ============================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-stagger-2">
-        <div className="lg:col-span-7 xl:col-span-7">
+      <section aria-label="Velocity and Revision Queue" className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch animate-stagger-2">
+        <div className="xl:col-span-7 flex flex-col">
           <TrendChart
             data={trendState.data}
             loading={trendState.loading}
@@ -332,7 +403,32 @@ export default function DashboardPage() {
           />
         </div>
 
-        <div className="lg:col-span-5 xl:col-span-5">
+        <div className="xl:col-span-5 flex flex-col">
+          <RevisionQueuePreview
+            queue={queueItems}
+            loading={revisionState.loading}
+            error={revisionState.error}
+            onRetry={fetchRevisionData}
+            onQuickLog={(item) => setQuickLogItem(item)}
+            skipFirst={true}
+          />
+        </div>
+      </section>
+
+      {/* ==============================================================
+          BAND 4: PRACTICE CONSISTENCY HEATMAP + DIFFICULTY BREAKDOWN
+          ============================================================== */}
+      <section aria-label="Consistency and Difficulty Distribution" className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch animate-stagger-3">
+        <div className="lg:col-span-7 flex flex-col">
+          <HeatmapGrid
+            data={heatmapState.data}
+            loading={heatmapState.loading}
+            error={heatmapState.error}
+            onRetry={fetchHeatmapData}
+          />
+        </div>
+
+        <div className="lg:col-span-5 flex flex-col">
           <DifficultyChart
             breakdown={summary?.difficultyBreakdown}
             totalProblems={totalProblems}
@@ -341,39 +437,35 @@ export default function DashboardPage() {
             onRetry={fetchSummaryData}
           />
         </div>
-      </div>
+      </section>
 
       {/* ==============================================================
-          4. BOTTOM ROW: Topic-wise Performance (50%) + Daily Consistency & Revision Queue (50%)
+          BAND 5: FULL-WIDTH TOPIC FOCUS RADAR (2-COLUMN RESPONSIVE)
           ============================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch animate-stagger-3">
-        {/* Topic-wise Performance */}
-        <div className="lg:col-span-6 xl:col-span-6 flex flex-col">
-          <TopicWeaknessChart
-            topics={topicsState.data}
-            loading={topicsState.loading}
-            error={topicsState.error}
-            onRetry={fetchTopicsData}
-          />
-        </div>
+      <section aria-label="Topic Performance Radar" className="animate-stagger-4">
+        <TopicWeaknessChart
+          topics={topicsState.data}
+          loading={topicsState.loading}
+          error={topicsState.error}
+          onRetry={fetchTopicsData}
+        />
+      </section>
 
-        {/* Right Stack: Daily Consistency + Revision Queue */}
-        <div className="lg:col-span-6 xl:col-span-6 flex flex-col justify-between gap-5">
-          <HeatmapGrid
-            data={heatmapState.data}
-            loading={heatmapState.loading}
-            error={heatmapState.error}
-            onRetry={fetchHeatmapData}
-          />
+      {/* Inline Add Problem Modal */}
+      <ProblemFormModal
+        isOpen={isAddProblemOpen}
+        onClose={() => setIsAddProblemOpen(false)}
+        onSubmit={handleCreateProblem}
+        title="Add Problem"
+      />
 
-          <RevisionQueuePreview
-            queue={revisionState.data}
-            loading={revisionState.loading}
-            error={revisionState.error}
-            onRetry={fetchRevisionData}
-          />
-        </div>
-      </div>
+      {/* Inline Quick Log Attempt Modal */}
+      <AttemptFormModal
+        isOpen={Boolean(quickLogItem)}
+        onClose={() => setQuickLogItem(null)}
+        onSubmit={handleQuickLogSubmit}
+        problemTitle={quickLogItem?.title || 'Problem'}
+      />
     </div>
   );
 }

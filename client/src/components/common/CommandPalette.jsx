@@ -49,12 +49,21 @@ export default function CommandPalette({ isOpen, onClose }) {
         inputRef.current?.focus();
       }, 50);
 
+      const handleGlobalEscape = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+        }
+      };
+      window.addEventListener('keydown', handleGlobalEscape);
+
       return () => {
         clearTimeout(timer);
+        window.removeEventListener('keydown', handleGlobalEscape);
         document.body.style.overflow = prevOverflow;
       };
     }
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   // Static Navigation and Action Definitions
   const staticItems = useMemo(() => {
