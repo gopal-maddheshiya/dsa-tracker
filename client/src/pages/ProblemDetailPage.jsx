@@ -100,6 +100,8 @@ export default function ProblemDetailPage() {
   const [editingAttempt, setEditingAttempt] = useState(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isViewLogModalOpen, setIsViewLogModalOpen] = useState(false);
+  const [deletingAttemptId, setDeletingAttemptId] = useState(null);
+  const [attemptActionError, setAttemptActionError] = useState(null);
 
   // Load problem details & attempts
   const loadProblemData = useCallback(async () => {
@@ -148,17 +150,17 @@ export default function ProblemDetailPage() {
     const diffDays = Math.round((dueTime - now) / (1000 * 60 * 60 * 24));
 
     let urgencyLabel = 'Upcoming';
-    let urgencyColor = 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25';
+    let urgencyColor = 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25';
     let dueText = `Due in ${diffDays}d`;
 
     if (diffDays <= 0) {
       if (diffDays === 0) {
         urgencyLabel = 'Due today';
-        urgencyColor = 'text-amber-400 bg-amber-500/10 border-amber-500/25';
+        urgencyColor = 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/25';
         dueText = 'Ready for review today';
       } else {
         urgencyLabel = 'Overdue';
-        urgencyColor = 'text-rose-400 bg-rose-500/10 border-rose-500/25';
+        urgencyColor = 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/25';
         dueText = `Overdue by ${Math.abs(diffDays)}d`;
       }
     }
@@ -193,14 +195,19 @@ export default function ProblemDetailPage() {
     setIsAttemptOpen(true);
   };
 
-  const handleDeleteAttempt = async (attemptId) => {
-    if (window.confirm('Are you sure you want to delete this practice log?')) {
-      try {
-        await problemsApi.deleteAttempt(id, attemptId);
-        await loadProblemData();
-      } catch (err) {
-        alert(err.message || 'Failed to delete attempt');
-      }
+  const handleDeleteAttemptRequest = (attemptId) => {
+    setAttemptActionError(null);
+    setDeletingAttemptId(attemptId);
+  };
+
+  const handleDeleteAttemptConfirm = async () => {
+    if (!deletingAttemptId) return;
+    try {
+      await problemsApi.deleteAttempt(id, deletingAttemptId);
+      await loadProblemData();
+    } catch (err) {
+      setAttemptActionError(err.message || 'Failed to delete practice log.');
+      throw err;
     }
   };
 
@@ -298,7 +305,7 @@ export default function ProblemDetailPage() {
       </nav>
 
       {/* Problem Hero Workspace Card */}
-      <div className="p-5 sm:p-6 rounded-xl bg-surface border border-line shadow-xs space-y-5">
+      <div className="p-5 sm:p-6 rounded-2xl specular-card space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
           <div className="space-y-3 flex-1 min-w-0">
             {/* Context Eyebrow */}
@@ -363,7 +370,7 @@ export default function ProblemDetailPage() {
                 setEditingAttempt(null);
                 setIsAttemptOpen(true);
               }}
-              className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-lg transition-all duration-150 active:scale-95 shadow-xs"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold bg-gradient-to-r from-accent to-accent-hover hover:brightness-110 text-white rounded-xl transition-all duration-150 active:scale-95 shadow-[0_6px_18px_-4px_rgba(249,115,22,0.4),inset_0_1px_0_rgba(255,255,255,0.22)]"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Log attempt</span>
@@ -485,6 +492,25 @@ export default function ProblemDetailPage() {
           </button>
         </div>
 
+        {attemptActionError && (
+          <div
+            role="alert"
+            className="p-3 rounded-xl bg-danger/10 border border-danger/25 flex items-center justify-between gap-2 text-xs text-danger"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{attemptActionError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAttemptActionError(null)}
+              className="font-mono text-[11px] underline hover:no-underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {attempts.length > 0 ? (
           <div className="relative border-l border-line ml-3.5 sm:ml-4 pl-6 sm:pl-7 space-y-4">
             {attempts.map((attempt, index) => {
@@ -504,10 +530,10 @@ export default function ProblemDetailPage() {
 
               // Node color based on outcome
               const nodeClass = isSolved
-                ? 'bg-emerald-400 ring-4 ring-emerald-500/15'
+                ? 'bg-emerald-500 dark:bg-emerald-400 ring-4 ring-emerald-500/15'
                 : isStruggled
-                  ? 'bg-rose-400 ring-4 ring-rose-500/15'
-                  : 'bg-amber-400 ring-4 ring-amber-500/15';
+                  ? 'bg-rose-500 dark:bg-rose-400 ring-4 ring-rose-500/15'
+                  : 'bg-amber-500 dark:bg-amber-400 ring-4 ring-amber-500/15';
 
               return (
                 <div key={attempt.id || index} className="relative group">
@@ -516,7 +542,7 @@ export default function ProblemDetailPage() {
                     className={`absolute -left-[31px] sm:-left-[35px] top-4 w-2.5 h-2.5 rounded-full ${nodeClass}`}
                   />
 
-                  <div className="p-4 sm:p-5 rounded-xl bg-surface border border-line shadow-xs space-y-3 hover:border-line-hover transition-colors">
+                  <div className="p-4 sm:p-5 rounded-2xl specular-card space-y-3 hover:border-accent/35 transition-colors">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={attempt.status} />
@@ -525,23 +551,23 @@ export default function ProblemDetailPage() {
                           <span
                             className={`inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-md border font-medium ${
                               attempt.approach === 'brute_force'
-                                ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
                                 : attempt.approach === 'better'
-                                ? 'bg-sky-500/15 text-sky-400 border-sky-500/30'
+                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30'
                                 : attempt.approach === 'other'
-                                ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
-                                : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                ? 'bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30'
+                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                             }`}
                           >
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
                                 attempt.approach === 'brute_force'
-                                  ? 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.5)]'
+                                  ? 'bg-amber-500 dark:bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.5)]'
                                   : attempt.approach === 'better'
-                                  ? 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.5)]'
+                                  ? 'bg-sky-500 dark:bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.5)]'
                                   : attempt.approach === 'other'
-                                  ? 'bg-purple-400 shadow-[0_0_6px_rgba(192,132,252,0.5)]'
-                                  : 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]'
+                                  ? 'bg-purple-500 dark:bg-purple-400 shadow-[0_0_6px_rgba(192,132,252,0.5)]'
+                                  : 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]'
                               }`}
                             />
                             <span className="capitalize">
@@ -586,9 +612,10 @@ export default function ProblemDetailPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleDeleteAttempt(attempt.id || attempt._id)}
+                            onClick={() => handleDeleteAttemptRequest(attempt.id || attempt._id)}
                             className="h-7 w-7 inline-flex items-center justify-center text-muted hover:text-danger hover:bg-danger/10 border border-line hover:border-danger/30 rounded transition-all active:scale-95"
                             title="Delete this practice log"
+                            aria-label="Delete this practice log"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -698,6 +725,16 @@ export default function ProblemDetailPage() {
         onClose={() => setIsDeleteOpen(false)}
         onConfirm={handleDeleteConfirm}
         problemTitle={problem.title}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deletingAttemptId)}
+        onClose={() => setDeletingAttemptId(null)}
+        onConfirm={handleDeleteAttemptConfirm}
+        title="Delete Practice Log?"
+        problemTitle="this practice attempt"
+        warningText="Removing this log permanently erases its recorded duration, outcome status, notes, and Java solution code."
+        confirmLabel="Delete Log"
       />
     </div>
   );

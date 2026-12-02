@@ -52,9 +52,9 @@ export default function ProblemPagination({
   const PAGE_SIZES = [10, 25, 50];
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3.5 px-4 py-3 specular-card rounded-2xl">
+    <div className="flex flex-col lg:flex-row items-center justify-between gap-3 px-3.5 sm:px-4 py-3 specular-card rounded-2xl">
       {/* Left: Range and Per-page Chunks */}
-      <div className="flex items-center gap-3 sm:gap-4 flex-wrap justify-center sm:justify-start text-xs text-muted">
+      <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap justify-center lg:justify-start text-xs text-muted">
         <div>
           Showing{' '}
           <span className="font-mono tabular-nums font-semibold text-text">
@@ -67,8 +67,8 @@ export default function ProblemPagination({
 
         {/* Chunk Size Selector */}
         {onPageSizeChange && (
-          <div className="flex items-center gap-1.5 pl-3 border-l border-line/70">
-            <span className="text-[11px] text-muted hidden md:inline">Show:</span>
+          <div className="flex items-center gap-1.5 pl-2.5 border-l border-line/70">
+            <span className="text-[11px] text-muted hidden xl:inline">Show:</span>
             <div className="inline-flex items-center bg-surface-2 p-0.5 rounded-lg border border-line">
               {PAGE_SIZES.map((size) => (
                 <button
@@ -92,13 +92,13 @@ export default function ProblemPagination({
       </div>
 
       {/* Right: Page Navigation Buttons */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center justify-center flex-wrap gap-0.5 sm:gap-1 max-w-full">
         {/* First Page */}
         <button
           type="button"
           onClick={() => onPageChange(1)}
           disabled={currentPage <= 1}
-          className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 w-7 sm:w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
           title="First page"
           aria-label="Go to first page"
         >
@@ -110,21 +110,21 @@ export default function ProblemPagination({
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
-          className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 px-1.5 sm:px-2 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
           aria-label="Go to previous page"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Prev</span>
+          <span className="hidden xl:inline">Prev</span>
         </button>
 
         {/* Numbered Page Buttons */}
-        <div className="flex items-center gap-1 mx-0.5">
+        <div className="flex items-center gap-0.5 sm:gap-1 mx-0.5 flex-wrap justify-center">
           {getPageNumbers().map((page, idx) => {
             if (page === '...') {
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="w-7 text-center font-mono text-xs text-muted select-none"
+                  className="w-6 text-center font-mono text-xs text-muted select-none"
                 >
                   •••
                 </span>
@@ -137,7 +137,7 @@ export default function ProblemPagination({
                 key={page}
                 type="button"
                 onClick={() => onPageChange(page)}
-                className={`h-8 min-w-8 px-2 rounded-lg text-xs font-mono font-medium transition-all duration-150 active:scale-95 ${
+                className={`h-8 min-w-[28px] sm:min-w-[30px] px-1.5 sm:px-2 rounded-lg text-xs font-mono font-medium transition-all duration-150 active:scale-95 ${
                   isActive
                     ? 'bg-gradient-to-r from-accent to-accent-hover text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
                     : 'text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line'
@@ -156,10 +156,10 @@ export default function ProblemPagination({
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
-          className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 px-1.5 sm:px-2 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
           aria-label="Go to next page"
         >
-          <span className="hidden sm:inline">Next</span>
+          <span className="hidden xl:inline">Next</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
 
@@ -168,7 +168,7 @@ export default function ProblemPagination({
           type="button"
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage >= totalPages}
-          className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 w-7 sm:w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
           title="Last page"
           aria-label="Go to last page"
         >

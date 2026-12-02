@@ -187,10 +187,12 @@ export default function HeatmapGrid({
           </div>
         ) : (
           <div className="w-full select-none p-1">
-            {/* Unified CSS Grid: guarantees zero horizontal cutoff and exact day label row alignment */}
+            {/* Unified CSS Grid: guarantees zero horizontal cutoff, capped 12W cube size, and exact day label row alignment */}
             <div
               className={`grid items-center w-full ${
-                weeksCount <= 12 ? 'gap-1' : 'gap-[2px] sm:gap-1'
+                weeksCount <= 12
+                  ? 'gap-[3px] sm:gap-1 max-w-[232px] sm:max-w-[290px] mx-auto'
+                  : 'gap-[2px] sm:gap-1'
               }`}
               style={{
                 gridTemplateColumns: `auto repeat(${weeks.length}, minmax(0, 1fr))`,
@@ -263,7 +265,7 @@ export default function HeatmapGrid({
                           }
                           className={`aspect-square w-full min-w-0 block border cursor-pointer transition-all duration-150 focus:outline-none ${
                             weeksCount <= 12
-                              ? 'rounded-[4px] sm:rounded-[3px]'
+                              ? 'rounded-[3px]'
                               : 'rounded-[2px] sm:rounded-[3px]'
                           } ${colorClass} ${
                             isSelected

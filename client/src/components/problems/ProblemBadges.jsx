@@ -62,9 +62,9 @@ export function StatusBadge({ status, className = '' }) {
   if (norm === 'solved') {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shadow-xs ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 shadow-xs ${className}`}
       >
-        <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+        <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
         <span>Solved</span>
       </span>
     );
@@ -73,9 +73,9 @@ export function StatusBadge({ status, className = '' }) {
   if (norm === 'revisit_needed') {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/25 shadow-xs ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 shadow-xs ${className}`}
       >
-        <RotateCw className="w-3 h-3 text-amber-400 shrink-0" />
+        <RotateCw className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
         <span>Revisit</span>
       </span>
     );
@@ -84,9 +84,9 @@ export function StatusBadge({ status, className = '' }) {
   if (norm === 'struggled') {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/25 shadow-xs ${className}`}
+        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25 shadow-xs ${className}`}
       >
-        <AlertCircle className="w-3 h-3 text-rose-400 shrink-0" />
+        <AlertCircle className="w-3 h-3 text-rose-600 dark:text-rose-400 shrink-0" />
         <span>Struggled</span>
       </span>
     );
@@ -110,10 +110,10 @@ export function PlatformBadge({ platform, className = '' }) {
   const label = PLATFORM_NAMES[norm] || platform || 'Other';
 
   const brandStyles = {
-    leetcode: 'text-amber-400/90 border-amber-500/20 bg-amber-500/5',
-    gfg: 'text-emerald-400/90 border-emerald-500/20 bg-emerald-500/5',
-    codechef: 'text-orange-400/90 border-orange-500/20 bg-orange-500/5',
-    hackerrank: 'text-green-400/90 border-green-500/20 bg-green-500/5',
+    leetcode: 'text-amber-700 dark:text-amber-400/90 border-amber-500/25 bg-amber-500/10',
+    gfg: 'text-emerald-700 dark:text-emerald-400/90 border-emerald-500/25 bg-emerald-500/10',
+    codechef: 'text-orange-700 dark:text-orange-400/90 border-orange-500/25 bg-orange-500/10',
+    hackerrank: 'text-green-700 dark:text-green-400/90 border-green-500/25 bg-green-500/10',
     other: 'text-text-secondary border-line bg-surface-2',
   }[norm] || 'text-text-secondary border-line bg-surface-2';
 

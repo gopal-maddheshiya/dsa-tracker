@@ -57,9 +57,14 @@ export default function ProblemTable({
   };
 
   return (
-    <div className="rounded-2xl bg-surface border border-line overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08),0_8px_30px_-6px_rgba(0,0,0,0.35)] transition-shadow duration-300">
-      <div className="w-full">
-        <table className="w-full text-left text-xs border-collapse">
+    <div className="rounded-2xl bg-surface border border-line specular-card overflow-hidden transition-shadow duration-300">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label="Tracked problems table"
+        className="w-full overflow-x-auto focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+      >
+        <table className="w-full table-fixed text-left text-xs border-collapse">
           <thead>
             <tr className="border-b border-line bg-surface-2/70 text-muted font-mono uppercase text-[10px] tracking-wider select-none">
               <th scope="col" className="py-2.5 px-3 font-semibold min-w-0">
@@ -72,10 +77,10 @@ export default function ProblemTable({
                   {renderSortIndicator('title')}
                 </button>
               </th>
-              <th scope="col" className="py-2.5 px-2.5 font-semibold whitespace-nowrap w-24">
+              <th scope="col" className="hidden xl:table-cell py-2.5 px-2.5 font-semibold whitespace-nowrap w-24">
                 Platform
               </th>
-              <th scope="col" className="py-2.5 px-2.5 font-semibold whitespace-nowrap w-20">
+              <th scope="col" className="py-2.5 px-2 font-semibold whitespace-nowrap w-[84px] xl:w-[92px]">
                 <button
                   type="button"
                   onClick={() => onSort?.('difficulty')}
@@ -85,10 +90,10 @@ export default function ProblemTable({
                   {renderSortIndicator('difficulty')}
                 </button>
               </th>
-              <th scope="col" className="py-2.5 px-2.5 font-semibold whitespace-nowrap w-36 lg:w-44">
+              <th scope="col" className="py-2.5 px-2 font-semibold whitespace-nowrap w-[116px] xl:w-[184px]">
                 Topics
               </th>
-              <th scope="col" className="py-2.5 px-2.5 font-semibold whitespace-nowrap w-28">
+              <th scope="col" className="py-2.5 px-2 font-semibold whitespace-nowrap w-[112px] xl:w-[116px]">
                 <button
                   type="button"
                   onClick={() => onSort?.('status')}
@@ -98,7 +103,7 @@ export default function ProblemTable({
                   {renderSortIndicator('status')}
                 </button>
               </th>
-              <th scope="col" className="py-2.5 px-2.5 font-semibold whitespace-nowrap w-24">
+              <th scope="col" className="hidden lg:table-cell py-2.5 px-2 font-semibold whitespace-nowrap tracking-normal w-[104px] xl:w-[112px]">
                 <button
                   type="button"
                   onClick={() => onSort?.('lastAttempt')}
@@ -108,7 +113,7 @@ export default function ProblemTable({
                   {renderSortIndicator('lastAttempt')}
                 </button>
               </th>
-              <th scope="col" className="py-2.5 px-3 font-semibold text-right whitespace-nowrap w-36">
+              <th scope="col" className="py-2.5 px-2.5 font-semibold text-right whitespace-nowrap w-[172px] xl:w-[176px]">
                 Actions
               </th>
             </tr>
@@ -138,7 +143,7 @@ export default function ProblemTable({
                           href={problem.link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-muted/40 hover:text-accent p-0.5 rounded transition-colors shrink-0 inline-flex items-center"
+                          className="text-muted/60 hover:text-accent p-0.5 rounded transition-colors shrink-0 inline-flex items-center"
                           title="Open external problem link"
                           onClick={(e) => e.stopPropagation()}
                         >
@@ -146,28 +151,31 @@ export default function ProblemTable({
                         </a>
                       )}
                     </div>
+                    <div className="xl:hidden mt-1 flex items-center gap-1.5">
+                      <PlatformBadge platform={problem.platform} />
+                    </div>
                   </td>
 
                   {/* Platform */}
-                  <td className="py-2.5 px-2.5 whitespace-nowrap w-24">
+                  <td className="hidden xl:table-cell py-2.5 px-2.5 whitespace-nowrap w-24">
                     <PlatformBadge platform={problem.platform} />
                   </td>
 
                   {/* Difficulty */}
-                  <td className="py-2.5 px-2.5 whitespace-nowrap w-20">
+                  <td className="py-2.5 px-2 whitespace-nowrap w-[84px] xl:w-[92px]">
                     <DifficultyBadge difficulty={problem.difficulty} />
                   </td>
 
                   {/* Topics (Space-conscious single-line with compact chips + tooltip) */}
-                  <td className="py-2.5 px-2.5 w-36 lg:w-44">
+                  <td className="py-2.5 px-2 w-[116px] xl:w-[184px]">
                     <div
-                      className="flex items-center gap-1 flex-nowrap overflow-hidden"
+                      className="flex items-center gap-1 flex-nowrap overflow-hidden min-w-0"
                       title={problem.topics && problem.topics.length > 0 ? problem.topics.join(', ') : ''}
                     >
                       {problem.topics && problem.topics.length > 0 ? (
                         <>
                           <span
-                            className="px-1.5 py-0.5 rounded text-[10.5px] font-mono bg-surface-2 text-text-secondary border border-line truncate max-w-[90px] lg:max-w-[110px] shrink-0"
+                            className="px-1.5 py-0.5 rounded text-[10.5px] font-mono bg-surface-2 text-text-secondary border border-line truncate max-w-[68px] xl:max-w-[118px] min-w-0"
                           >
                             {problem.topics[0]}
                           </span>
@@ -186,30 +194,30 @@ export default function ProblemTable({
                   </td>
 
                   {/* Status & Approach */}
-                  <td className="py-2.5 px-2.5 whitespace-nowrap w-28">
+                  <td className="py-2.5 px-2 whitespace-nowrap w-[112px] xl:w-[116px]">
                     <div className="flex flex-col gap-0.5 items-start">
                       <StatusBadge status={latest?.status || null} />
                       {latest?.approach && (
                         <span
-                          className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.2 rounded border font-medium ${
+                          className={`inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded border font-medium ${
                             latest.approach === 'brute_force'
-                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/25'
+                              ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25'
                               : latest.approach === 'better'
-                              ? 'bg-sky-500/10 text-sky-400 border-sky-500/25'
+                              ? 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25'
                               : latest.approach === 'other'
-                              ? 'bg-purple-500/10 text-purple-400 border-purple-500/25'
-                              : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+                              ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/25'
+                              : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
                           }`}
                         >
                           <span
                             className={`w-1 h-1 rounded-full ${
                               latest.approach === 'brute_force'
-                                ? 'bg-amber-400'
+                                ? 'bg-amber-500 dark:bg-amber-400'
                                 : latest.approach === 'better'
-                                ? 'bg-sky-400'
+                                ? 'bg-sky-500 dark:bg-sky-400'
                                 : latest.approach === 'other'
-                                ? 'bg-purple-400'
-                                : 'bg-emerald-400'
+                                ? 'bg-purple-500 dark:bg-purple-400'
+                                : 'bg-emerald-500 dark:bg-emerald-400'
                             }`}
                           />
                           <span className="capitalize">{latest.approach.replace('_', ' ')}</span>
@@ -219,23 +227,23 @@ export default function ProblemTable({
                   </td>
 
                   {/* Last Attempt */}
-                  <td className="py-2.5 px-2.5 whitespace-nowrap font-mono text-muted text-xs w-24">
+                  <td className="hidden lg:table-cell py-2.5 px-2 whitespace-nowrap font-mono text-muted text-xs w-[104px] xl:w-[112px]">
                     {formatRelativeDate(latest?.attemptedAt)}
                   </td>
 
                   {/* Actions (Streamlined compact ergonomics) */}
-                  <td className="py-2.5 px-3 text-right whitespace-nowrap w-36">
+                  <td className="py-2.5 px-2.5 text-right whitespace-nowrap w-[172px] xl:w-[176px]">
                     <div className="flex items-center justify-end gap-1">
                       {/* Code / Logs View Button */}
                       <button
                         type="button"
                         onClick={() => onViewLogs?.(problem)}
-                        className={`h-7 inline-flex items-center gap-1 px-2 rounded-md text-[11px] font-mono font-medium transition-all duration-150 active:scale-95 border ${
+                        className={`h-7 inline-flex items-center gap-1 px-1.5 rounded-md text-[11px] font-mono font-medium transition-all duration-150 active:scale-95 border ${
                           latest?.code
-                            ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/30 shadow-xs'
+                            ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/30 shadow-xs'
                             : latest
                             ? 'bg-surface-2 hover:bg-surface-hover text-text-secondary border-line'
-                            : 'bg-surface-2/50 text-muted/60 border-line/60 hover:text-text'
+                            : 'bg-surface-2/50 text-muted/70 border-line/60 hover:text-text'
                         }`}
                         title={latest?.code ? 'View Java solution code & logs' : 'View practice logs'}
                       >
@@ -246,7 +254,7 @@ export default function ProblemTable({
                       <button
                         type="button"
                         onClick={() => onLogAttempt(problem)}
-                        className="h-7 inline-flex items-center gap-1 px-2 rounded-md text-[11px] font-mono font-medium bg-surface-2 hover:bg-accent hover:text-white text-text-secondary hover:border-accent border border-line shadow-xs transition-all duration-150 active:scale-95"
+                        className="h-7 inline-flex items-center gap-1 px-1.5 rounded-md text-[11px] font-mono font-medium bg-surface-2 hover:bg-accent hover:text-white text-text-secondary hover:border-accent border border-line shadow-xs transition-all duration-150 active:scale-95"
                         title="Log practice attempt"
                       >
                         <Plus className="w-3 h-3 text-accent group-hover:text-inherit" />
@@ -256,7 +264,7 @@ export default function ProblemTable({
                       <button
                         type="button"
                         onClick={() => onEditProblem(problem)}
-                        className="h-7 w-7 inline-flex items-center justify-center rounded-md text-muted hover:text-text hover:bg-surface-hover transition-all duration-150 active:scale-95 focus-visible:ring-1 focus-visible:ring-accent"
+                        className="h-7 w-[26px] inline-flex items-center justify-center rounded-md text-muted hover:text-text hover:bg-surface-hover transition-all duration-150 active:scale-95 focus-visible:ring-1 focus-visible:ring-accent"
                         title="Edit problem"
                         aria-label="Edit problem"
                       >
@@ -266,7 +274,7 @@ export default function ProblemTable({
                       <button
                         type="button"
                         onClick={() => onDeleteProblem(problem)}
-                        className="h-7 w-7 inline-flex items-center justify-center rounded-md text-muted hover:text-danger hover:bg-danger/10 transition-all duration-150 active:scale-95 focus-visible:ring-1 focus-visible:ring-danger"
+                        className="h-7 w-[26px] inline-flex items-center justify-center rounded-md text-muted hover:text-danger hover:bg-danger/10 transition-all duration-150 active:scale-95 focus-visible:ring-1 focus-visible:ring-danger"
                         title="Delete problem"
                         aria-label="Delete problem"
                       >

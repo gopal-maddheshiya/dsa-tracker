@@ -17,6 +17,8 @@ async function testProblemLayoutAndComponents() {
   const tablePath = path.join(componentsDir, 'ProblemTable.jsx');
   const mobileListPath = path.join(componentsDir, 'ProblemMobileList.jsx');
   const badgesPath = path.join(componentsDir, 'ProblemBadges.jsx');
+  const viewLogModalPath = path.join(componentsDir, 'ViewLogModal.jsx');
+  const deleteModalPath = path.join(componentsDir, 'DeleteConfirmModal.jsx');
   const problemsPagePath = path.join(pagesDir, 'ProblemsPage.jsx');
   const problemDetailPagePath = path.join(pagesDir, 'ProblemDetailPage.jsx');
 
@@ -28,6 +30,8 @@ async function testProblemLayoutAndComponents() {
   assert.ok(fs.existsSync(tablePath), 'ProblemTable.jsx must exist');
   assert.ok(fs.existsSync(mobileListPath), 'ProblemMobileList.jsx must exist');
   assert.ok(fs.existsSync(badgesPath), 'ProblemBadges.jsx must exist');
+  assert.ok(fs.existsSync(viewLogModalPath), 'ViewLogModal.jsx must exist');
+  assert.ok(fs.existsSync(deleteModalPath), 'DeleteConfirmModal.jsx must exist');
   assert.ok(fs.existsSync(paginationPath), 'ProblemPagination.jsx must exist');
   assert.ok(fs.existsSync(problemsPagePath), 'ProblemsPage.jsx must exist');
   assert.ok(fs.existsSync(problemDetailPagePath), 'ProblemDetailPage.jsx must exist');
@@ -42,17 +46,22 @@ async function testProblemLayoutAndComponents() {
   assert.ok(statsContent.includes('easyCount') && statsContent.includes('hardCount'), 'ProblemStatsBar must breakdown by difficulty');
   console.log('✓ ProblemStatsBar metrics calculation and responsive layout verified');
 
-  // 2. Test ProblemFilters uniform heights and compact toolbar
+  // 2. Test ProblemFilters uniform heights, wrapping status tabs, and compact toolbar
   const filtersContent = fs.readFileSync(filtersPath, 'utf8');
   assert.ok(filtersContent.includes('whitespace-nowrap shrink-0'), 'Filter status pills must have whitespace-nowrap');
+  assert.ok(filtersContent.includes('flex flex-wrap items-center'), 'Filter status tabs must wrap cleanly on small phones');
   assert.ok(filtersContent.includes('statusTabs'), 'ProblemFilters must calculate live status tab counts');
   assert.ok(filtersContent.includes('Clear all'), 'ProblemFilters must include clear all action');
   assert.ok(filtersContent.includes('Export filtered problems to CSV'), 'ProblemFilters must include CSV export option');
   console.log('✓ ProblemFilters uniform heights, live status tab counts, and active HUD verified');
 
-  // 3. Test ProblemTable styling and semantic stripes
+  // 3. Test ProblemTable styling, laptop responsive ergonomics, and semantic stripes
   const tableContent = fs.readFileSync(tablePath, 'utf8');
   assert.ok(tableContent.includes('rounded-2xl bg-surface border border-line'), 'ProblemTable must use rounded-2xl container');
+  assert.ok(tableContent.includes('table-fixed'), 'ProblemTable must use table-fixed for zero laptop overflow');
+  assert.ok(tableContent.includes('role="region"'), 'ProblemTable scroll wrapper must have accessible region role');
+  assert.ok(tableContent.includes('hidden xl:table-cell'), 'ProblemTable Platform column must collapse into inline badge below xl');
+  assert.ok(tableContent.includes('hidden lg:table-cell'), 'ProblemTable Last Attempt must stay visible at lg laptop breakpoint');
   assert.ok(tableContent.includes('border-l-emerald-500'), 'ProblemTable must have emerald stripe for solved problems');
   assert.ok(tableContent.includes('border-l-amber-500'), 'ProblemTable must have amber stripe for revisit problems');
   assert.ok(tableContent.includes('border-l-rose-500'), 'ProblemTable must have rose stripe for struggled problems');
@@ -86,13 +95,42 @@ async function testProblemLayoutAndComponents() {
 
   // 7. Test ProblemsPage integration
   const pageContent = fs.readFileSync(problemsPagePath, 'utf8');
+  assert.ok(pageContent.includes('<ProblemStatsBar'), 'ProblemsPage must render ProblemStatsBar');
+  assert.ok(pageContent.includes('scopeProblems'), 'ProblemsPage must preserve unfiltered-by-status repository scope for stats and tab counts');
   assert.ok(pageContent.includes('<ProblemFilters'), 'ProblemsPage must render ProblemFilters');
   assert.ok(pageContent.includes('<ProblemPagination'), 'ProblemsPage must render ProblemPagination');
   assert.ok(pageContent.includes('paginatedProblems'), 'ProblemsPage must slice problems for active page chunk');
   assert.ok(pageContent.includes('pageSize = useState(10)') || pageContent.includes('useState(10)'), 'ProblemsPage must default page size to 10');
   assert.ok(pageContent.includes('RotateCw') && pageContent.includes('isRefreshing'), 'ProblemsPage must support refresh action');
   assert.ok(pageContent.includes('No matching problems'), 'ProblemsPage must have polished empty search state');
-  console.log('✓ ProblemsPage integration with ProblemPagination, ProblemFilters and refresh controls verified');
+  console.log('✓ ProblemsPage integration with ProblemStatsBar, ProblemPagination, ProblemFilters and refresh controls verified');
+
+  // 8. Test ProblemDetailPage & ViewLogModal quality & valid Tailwind utilities across Problems section
+  const detailContent = fs.readFileSync(problemDetailPagePath, 'utf8');
+  const viewLogContent = fs.readFileSync(viewLogModalPath, 'utf8');
+  const deleteModalContent = fs.readFileSync(deleteModalPath, 'utf8');
+  assert.ok(!detailContent.includes('window.confirm'), 'ProblemDetailPage must not call blocking window.confirm');
+  assert.ok(!detailContent.includes('alert('), 'ProblemDetailPage must not call blocking window.alert');
+  assert.ok(deleteModalContent.includes('confirmLabel'), 'DeleteConfirmModal must support custom confirmation labels');
+
+  const checkedFiles = [
+    ['ProblemStatsBar.jsx', statsContent],
+    ['ProblemFilters.jsx', filtersContent],
+    ['ProblemTable.jsx', tableContent],
+    ['ProblemMobileList.jsx', mobileContent],
+    ['ProblemBadges.jsx', badgesContent],
+    ['ProblemPagination.jsx', paginationContent],
+    ['ViewLogModal.jsx', viewLogContent],
+    ['ProblemsPage.jsx', pageContent],
+    ['ProblemDetailPage.jsx', detailContent],
+  ];
+  const invalidTokens = ['h-9.5', 'w-9.5', 'h-8.5', 'py-0.2', 'border-line-hover'];
+  for (const [name, content] of checkedFiles) {
+    for (const token of invalidTokens) {
+      assert.ok(!content.includes(token), `${name} must not contain invalid Tailwind class "${token}"`);
+    }
+  }
+  console.log('✓ Valid Tailwind utilities and accessible modals verified across all Problems files');
 
   console.log('--- All Problem Layout & Components Tests Passed Successfully ---');
 }

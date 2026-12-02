@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, FolderPlus, SearchX, RotateCw, AlertCircle } from 'lucide-react';
+import { Plus, FolderPlus, SearchX, RotateCw, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import problemsApi from '../api/problems.api';
+import ProblemStatsBar from '../components/problems/ProblemStatsBar';
 import ProblemFilters from '../components/problems/ProblemFilters';
 import ProblemTable from '../components/problems/ProblemTable';
 import ProblemMobileList from '../components/problems/ProblemMobileList';
@@ -20,9 +21,11 @@ import ProblemPagination from '../components/problems/ProblemPagination';
 export default function ProblemsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [problems, setProblems] = useState([]);
+  const [scopeProblems, setScopeProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [actionToast, setActionToast] = useState(null);
 
   // Filters state initialized from URL query parameters where present
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
@@ -72,6 +75,13 @@ export default function ProblemsPage() {
     }
   }, [search, difficulty, topic, status, searchParams, setSearchParams]);
 
+  // Auto-dismiss transient action feedback banner
+  useEffect(() => {
+    if (!actionToast) return;
+    const timer = setTimeout(() => setActionToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [actionToast]);
+
   // Dynamic set of all discovered topics across loaded problems
   const [allKnownTopics, setAllKnownTopics] = useState(new Set());
 
@@ -85,25 +95,34 @@ export default function ProblemsPage() {
     setError(null);
 
     try {
-      const queryParams = {};
-      if (search.trim()) queryParams.search = search.trim();
-      if (difficulty) queryParams.difficulty = difficulty;
-      if (topic) queryParams.topic = topic;
+      const baseQueryParams = {};
+      if (search.trim()) baseQueryParams.search = search.trim();
+      if (difficulty) baseQueryParams.difficulty = difficulty;
+      if (topic) baseQueryParams.topic = topic;
+
+      let filteredFetched = [];
+      let scopeFetched = [];
 
       // Note: "not_attempted" is a UI-level filter; only send valid backend statuses
       if (status && status !== 'not_attempted') {
-        queryParams.status = status;
+        const [filteredRes, scopeRes] = await Promise.all([
+          problemsApi.getProblems({ ...baseQueryParams, status }),
+          problemsApi.getProblems(baseQueryParams),
+        ]);
+        if (isCancelled()) return;
+        filteredFetched = filteredRes.data?.problems || [];
+        scopeFetched = scopeRes.data?.problems || [];
+      } else {
+        const res = await problemsApi.getProblems(baseQueryParams);
+        if (isCancelled()) return;
+        filteredFetched = res.data?.problems || [];
+        scopeFetched = filteredFetched;
       }
 
-      const res = await problemsApi.getProblems(queryParams);
-      if (isCancelled()) return;
-
-      const fetched = res.data?.problems || [];
-
-      // Update known topics for filter dropdown
+      // Update known topics for filter dropdown using unfiltered-by-status scope
       setAllKnownTopics((prev) => {
         const next = new Set(prev);
-        fetched.forEach((p) => {
+        scopeFetched.forEach((p) => {
           if (Array.isArray(p.topics)) {
             p.topics.forEach((t) => next.add(t));
           }
@@ -111,7 +130,8 @@ export default function ProblemsPage() {
         return next;
       });
 
-      setProblems(fetched);
+      setProblems(filteredFetched);
+      setScopeProblems(scopeFetched);
     } catch (err) {
       if (!isCancelled()) {
         setError(err.message || 'Failed to load problems. Please try refreshing.');
@@ -254,6 +274,9 @@ export default function ProblemsPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setActionToast({
+      message: `Exported ${displayedProblems.length} ${displayedProblems.length === 1 ? 'problem' : 'problems'} to CSV.`,
+    });
   };
 
   // Clear all filters
@@ -268,29 +291,35 @@ export default function ProblemsPage() {
   const handleCreateSubmit = async (formData) => {
     await problemsApi.createProblem(formData);
     await loadProblems();
+    setActionToast({ message: 'Problem added to your repository.' });
   };
 
   const handleEditSubmit = async (formData) => {
     if (!editingProblem) return;
     await problemsApi.updateProblem(editingProblem.id, formData);
     await loadProblems();
+    setActionToast({ message: 'Problem details updated.' });
   };
 
   const handleLogAttemptSubmit = async (attemptData) => {
     if (!attemptingProblem) return;
-    if (editingAttemptData) {
+    const isEdit = Boolean(editingAttemptData);
+    if (isEdit) {
       await problemsApi.updateAttempt(attemptingProblem.id, editingAttemptData.id, attemptData);
       setEditingAttemptData(null);
     } else {
       await problemsApi.createAttempt(attemptingProblem.id, attemptData);
     }
     await loadProblems();
+    setActionToast({ message: isEdit ? 'Practice log updated.' : 'Practice attempt logged.' });
   };
 
   const handleDeleteConfirm = async () => {
     if (!deletingProblem) return;
+    const deletedTitle = deletingProblem.title;
     await problemsApi.deleteProblem(deletingProblem.id);
     await loadProblems();
+    setActionToast({ message: `Deleted "${deletedTitle}".` });
   };
 
   const hasAnyFilterActive = Boolean(
@@ -298,7 +327,7 @@ export default function ProblemsPage() {
   );
 
   return (
-    <div className="space-y-6 pb-24 sm:pb-12 max-w-7xl mx-auto">
+    <div className="space-y-5 sm:space-y-6 pb-24 sm:pb-12 max-w-7xl mx-auto">
       {/* Standardized Page Header */}
       <div className="space-y-1.5 sm:space-y-2 border-b border-line pb-4 sm:pb-5">
         <div className="flex items-center justify-between gap-3">
@@ -306,8 +335,9 @@ export default function ProblemsPage() {
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text">
               Problems
             </h1>
-            <span className="text-xs font-mono font-medium text-muted bg-surface-2 px-2.5 py-0.5 rounded-md border border-line whitespace-nowrap shrink-0">
-              {problems.length} tracked
+            <span className="text-[11px] sm:text-xs font-mono font-medium text-muted bg-surface-2 px-2 sm:px-2.5 py-0.5 rounded-md border border-line whitespace-nowrap shrink-0">
+              {scopeProblems.length}
+              <span className="hidden sm:inline"> tracked</span>
             </span>
           </div>
 
@@ -318,7 +348,7 @@ export default function ProblemsPage() {
               disabled={isRefreshing || loading}
               title="Refresh problem list"
               aria-label="Refresh problem list"
-              className="h-9.5 w-9.5 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-hover border border-line rounded-xl transition-all active:scale-95 disabled:opacity-50 shadow-xs"
+              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text bg-surface hover:bg-surface-hover border border-line rounded-xl transition-all active:scale-95 disabled:opacity-50 shadow-xs"
             >
               <RotateCw
                 className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
@@ -328,7 +358,7 @@ export default function ProblemsPage() {
             <button
               type="button"
               onClick={() => setIsCreateOpen(true)}
-              className="h-9.5 inline-flex items-center gap-1.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl transition-all active:scale-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold bg-gradient-to-r from-accent to-accent-hover hover:brightness-110 text-white rounded-xl transition-all active:scale-95 shadow-[0_6px_18px_-4px_rgba(249,115,22,0.45),inset_0_1px_0_rgba(255,255,255,0.22)]"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add problem</span>
@@ -341,6 +371,35 @@ export default function ProblemsPage() {
         </p>
       </div>
 
+      {/* Action Confirmation Toast */}
+      {actionToast?.message && (
+        <div
+          role="status"
+          className="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-300 shadow-xs"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span className="font-medium truncate">{actionToast.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionToast(null)}
+            className="text-muted hover:text-text p-0.5 rounded transition-colors shrink-0"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Repository KPI Summary Bar */}
+      <ProblemStatsBar
+        problems={scopeProblems}
+        activeStatus={status}
+        onStatusSelect={setStatus}
+        loading={loading && scopeProblems.length === 0}
+      />
+
       {/* Filter and Search Bar */}
       <ProblemFilters
         search={search}
@@ -352,9 +411,9 @@ export default function ProblemsPage() {
         status={status}
         onStatusChange={setStatus}
         availableTopics={availableTopics}
-        totalCount={problems.length}
+        totalCount={scopeProblems.length}
         filteredCount={displayedProblems.length}
-        problems={problems}
+        problems={scopeProblems}
         onClearFilters={handleClearFilters}
         onExportCsv={handleExportCsv}
       />
@@ -449,7 +508,7 @@ export default function ProblemsPage() {
         </div>
       ) : hasAnyFilterActive ? (
         /* Empty State: No match for filters */
-        <div className="p-12 text-center flex flex-col items-center justify-center space-y-3 bg-surface border border-line rounded-xl shadow-xs">
+        <div className="p-12 text-center flex flex-col items-center justify-center space-y-3 specular-card rounded-2xl">
           <div className="p-3 rounded-full bg-surface-2 text-muted border border-line">
             <SearchX className="w-5 h-5 text-muted" />
           </div>
@@ -469,7 +528,7 @@ export default function ProblemsPage() {
         </div>
       ) : (
         /* Empty State: No problems in database yet */
-        <div className="p-16 text-center flex flex-col items-center justify-center space-y-4 bg-surface border border-line rounded-xl shadow-xs">
+        <div className="p-16 text-center flex flex-col items-center justify-center space-y-4 specular-card rounded-2xl">
           <div className="w-12 h-12 rounded-xl bg-accent/10 text-accent border border-accent/25 flex items-center justify-center">
             <FolderPlus className="w-6 h-6" />
           </div>

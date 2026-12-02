@@ -158,10 +158,10 @@ export default function DifficultyChart({
           <p className="text-[11px] text-text-secondary">Add problems to inspect your Easy / Medium / Hard balance</p>
         </div>
       ) : (
-        /* Donut + Interactive Tier Legend (adapts to card width via container query) */
-        <div className="difficulty-body py-2 flex-1">
+        /* Donut + Interactive Tier Legend (side-by-side on mobile & wide cards) */
+        <div className="difficulty-body py-1 sm:py-2 flex-1">
           {/* Interactive SVG Donut Chart */}
-          <div className="relative w-36 h-36 sm:w-40 sm:h-40 shrink-0 flex items-center justify-center">
+          <div className="relative w-[108px] h-[108px] sm:w-36 sm:h-36 xl:w-40 xl:h-40 shrink-0 flex items-center justify-center">
             <svg
               className="w-full h-full -rotate-90 transform overflow-visible"
               viewBox="0 0 160 160"
@@ -212,22 +212,22 @@ export default function DifficultyChart({
             </svg>
 
             {/* Center HUD */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-2">
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-1.5 sm:px-2">
               <span
-                className={`text-2xl sm:text-3xl font-bold font-mono tracking-tight transition-colors duration-200 leading-none tabular-nums ${
+                className={`text-xl sm:text-2xl xl:text-3xl font-bold font-mono tracking-tight transition-colors duration-200 leading-none tabular-nums ${
                   activeRow ? activeRow.textClass : 'text-text'
                 }`}
               >
                 {activeRow ? activeRow.count : effectiveTotal}
               </span>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-muted mt-1 font-medium truncate max-w-[96px]">
+              <span className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-muted mt-0.5 sm:mt-1 font-medium truncate max-w-[78px] sm:max-w-[96px]">
                 {activeRow ? `${activeRow.label} (${activeRow.pct}%)` : 'Problems'}
               </span>
             </div>
           </div>
 
           {/* Interactive Legend Rows */}
-          <div className="difficulty-legend space-y-2">
+          <div className="difficulty-legend space-y-1 sm:space-y-2">
             {rows.map((row) => {
               const isHovered = hoveredTier === row.key;
               const isMuted = hoveredTier && !isHovered;
@@ -240,33 +240,33 @@ export default function DifficultyChart({
                   onMouseLeave={() => setHoveredTier(null)}
                   onFocus={() => setHoveredTier(row.key)}
                   onBlur={() => setHoveredTier(null)}
-                  className={`flex flex-col gap-1.5 px-3 py-2 rounded-xl border transition-all duration-200 group ${
+                  className={`flex flex-col gap-1 sm:gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl border transition-all duration-200 group ${
                     isHovered
                       ? 'bg-surface-2/80 border-line/70 shadow-xs'
                       : 'border-transparent hover:bg-surface-2/50'
                   } ${isMuted ? 'opacity-45' : 'opacity-100'}`}
                   title={`Filter ${row.label} problems (${row.count} tracked)`}
                 >
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1.5 sm:gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${row.fillClass} ${
                           isHovered ? row.dotGlow : ''
                         }`}
                       />
-                      <span className="font-semibold text-text group-hover:text-accent transition-colors">
+                      <span className="font-semibold text-text group-hover:text-accent transition-colors truncate">
                         {row.label}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                    <div className="flex items-center gap-1.5 sm:gap-2 font-mono text-[11px] tabular-nums shrink-0">
                       <span className="text-text-secondary">
                         {row.count}
                       </span>
                       <span className={`font-bold ${isHovered ? row.textClass : 'text-text'}`}>
                         {row.pct}%
                       </span>
-                      <ArrowRight className="w-3 h-3 text-muted opacity-0 group-hover:opacity-100 group-hover:text-accent transition-all -ml-1" />
+                      <ArrowRight className="hidden sm:block w-3 h-3 text-muted opacity-0 group-hover:opacity-100 group-hover:text-accent transition-all -ml-1" />
                     </div>
                   </div>
 

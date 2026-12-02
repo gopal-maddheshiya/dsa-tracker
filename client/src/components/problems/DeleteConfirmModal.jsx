@@ -10,6 +10,10 @@ export default function DeleteConfirmModal({
   onClose,
   onConfirm,
   problemTitle = 'this problem',
+  title = 'Delete Problem?',
+  description,
+  warningText = 'Deleting this problem also removes its entire practice history, including logged attempt timestamps, solution times, and revision notes.',
+  confirmLabel = 'Delete Problem',
 }) {
   const [loading, setLoading] = useState(false);
   const triggerRef = useRef(null);
@@ -79,20 +83,24 @@ export default function DeleteConfirmModal({
             </div>
             <div className="space-y-1.5 min-w-0 flex-1">
               <h2 id="delete-dialog-title" className="text-sm font-semibold text-text">
-                Delete Problem?
+                {title}
               </h2>
               <p className="text-xs text-text-secondary leading-relaxed">
-                Are you sure you want to permanently delete{' '}
-                <span className="font-semibold text-text font-mono break-all">
-                  "{problemTitle}"
-                </span>
-                ?
+                {description || (
+                  <>
+                    Are you sure you want to permanently delete{' '}
+                    <span className="font-semibold text-text font-mono break-all">
+                      "{problemTitle}"
+                    </span>
+                    ?
+                  </>
+                )}
               </p>
             </div>
           </div>
 
           <div className="p-3 rounded-lg bg-surface-2/60 border border-line text-[11px] text-muted leading-relaxed">
-            <span className="text-danger font-medium">Permanent Action:</span> Deleting this problem also removes its entire practice history, including logged attempt timestamps, solution times, and revision notes.
+            <span className="text-danger font-medium">Permanent Action:</span> {warningText}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line">
@@ -111,7 +119,7 @@ export default function DeleteConfirmModal({
               className="h-9 inline-flex items-center justify-center gap-1.5 px-4 text-xs font-medium bg-danger hover:bg-danger/90 active:scale-95 text-white rounded-md transition-all duration-150 shadow-xs disabled:opacity-60"
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Delete Problem</span>
+              <span>{confirmLabel}</span>
             </button>
           </div>
         </div>

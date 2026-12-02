@@ -4,8 +4,8 @@ import { Search, X, ChevronDown, Download, RotateCcw } from 'lucide-react';
 /**
  * ProblemFilters
  * Spacious, tactile, and premium filter controls for the problem repository.
- * Features comfortable h-11 search, h-10/h-11 dropdown controls,
- * and solid h-9.5 status tabs with no icon-text overlapping or cut-offs.
+ * Features comfortable h-10 search/dropdown controls,
+ * and wrapping h-8/h-9 status tabs with no icon-text overlapping or cut-offs.
  */
 export default function ProblemFilters({
   search,
@@ -88,19 +88,19 @@ export default function ProblemFilters({
   ];
 
   return (
-    <div className="p-3.5 sm:p-4 rounded-xl bg-surface border border-line shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),0_2px_8px_-2px_rgba(0,0,0,0.25)] space-y-2.5 sm:space-y-3 min-w-0 max-w-full overflow-hidden">
+    <div className="p-3.5 sm:p-4 rounded-2xl specular-card space-y-2.5 sm:space-y-3 min-w-0 max-w-full overflow-hidden">
       {/* 1. Search Bar & Dropdown Controls */}
       {/* Desktop view: Single comfortable row */}
       <div className="hidden sm:flex items-center gap-2.5">
         {/* Search input with generous padding and no text overlap */}
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search problems by title, topic..."
-            className="w-full h-9.5 sm:h-10 bg-surface-2 border border-line rounded-lg pl-9 pr-8 text-xs sm:text-sm text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
+            placeholder="Search title or topic..."
+            className="w-full h-9 sm:h-10 bg-surface-2 border border-line rounded-xl pl-9 pr-8 text-xs sm:text-sm text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
           />
           {searchInput && (
             <button
@@ -110,7 +110,7 @@ export default function ProblemFilters({
                 onSearchChange('');
               }}
               title="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-text rounded-md transition-all active:scale-90"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-text rounded-md transition-all active:scale-90 cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -119,15 +119,16 @@ export default function ProblemFilters({
         </div>
 
         {/* Difficulty Dropdown */}
-        <div className="relative min-w-[145px]">
+        <div className="relative w-[152px] xl:w-[164px] shrink-0">
           <select
             value={difficulty}
             onChange={(e) => onDifficultyChange(e.target.value)}
             aria-label="Filter by difficulty"
-            className={`w-full h-9.5 sm:h-10 pl-3 pr-9 bg-surface-2 text-xs sm:text-sm font-mono rounded-lg border focus:outline-none focus:border-accent appearance-none cursor-pointer shadow-xs transition-colors ${difficulty
+            className={`w-full h-9 sm:h-10 pl-3 pr-7 bg-surface-2 text-xs sm:text-sm font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer shadow-xs transition-colors ${
+              difficulty
                 ? 'border-accent/60 text-accent font-semibold'
                 : 'border-line text-text-secondary'
-              }`}
+            }`}
           >
             <option value="">All Difficulties</option>
             <option value="easy">Easy</option>
@@ -138,15 +139,16 @@ export default function ProblemFilters({
         </div>
 
         {/* Topic Dropdown */}
-        <div className="relative min-w-[135px] max-w-[210px]">
+        <div className="relative w-[130px] xl:w-[164px] shrink-0">
           <select
             value={topic}
             onChange={(e) => onTopicChange(e.target.value)}
             aria-label="Filter by topic"
-            className={`w-full h-9.5 sm:h-10 pl-3 pr-9 bg-surface-2 text-xs sm:text-sm font-mono rounded-lg border focus:outline-none focus:border-accent appearance-none cursor-pointer truncate shadow-xs transition-colors ${topic
+            className={`w-full h-9 sm:h-10 pl-3 pr-8 bg-surface-2 text-xs sm:text-sm font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer truncate shadow-xs transition-colors ${
+              topic
                 ? 'border-accent/60 text-accent font-semibold'
                 : 'border-line text-text-secondary'
-              }`}
+            }`}
           >
             <option value="">All Topics</option>
             {availableTopics.map((t) => (
@@ -163,17 +165,20 @@ export default function ProblemFilters({
           <button
             type="button"
             onClick={onExportCsv}
-            className="h-9.5 sm:h-10 px-3 inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-lg transition-all duration-150 active:scale-95 shadow-xs shrink-0"
+            disabled={filteredCount === 0}
+            className="h-9 sm:h-10 px-3 inline-flex items-center gap-1.5 text-xs sm:text-sm font-mono text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 shadow-xs shrink-0 disabled:opacity-45 cursor-pointer"
             title="Export filtered problems to CSV"
           >
             <Download className="w-3.5 h-3.5 text-muted" />
-            <span>Export CSV</span>
+            <span>
+              Export<span className="hidden xl:inline"> CSV</span>
+            </span>
           </button>
         )}
       </div>
 
       {/* Mobile view: Search on row 1, Dropdowns on row 2 */}
-      <div className="block sm:hidden space-y-2.5">
+      <div className="block sm:hidden space-y-2">
         <div className="relative w-full">
           <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -181,7 +186,7 @@ export default function ProblemFilters({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search problems by title, topic..."
-            className="w-full h-9.5 bg-surface-2 border border-line rounded-xl pl-9 pr-8 text-xs text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
+            className="w-full h-10 bg-surface-2 border border-line rounded-xl pl-9 pr-8 text-xs text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
           />
           {searchInput && (
             <button
@@ -191,7 +196,7 @@ export default function ProblemFilters({
                 onSearchChange('');
               }}
               title="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-text rounded-md transition-all active:scale-90"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-text rounded-md transition-all active:scale-90 cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-3.5 h-3.5" />
@@ -200,33 +205,35 @@ export default function ProblemFilters({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <select
               value={difficulty}
               onChange={(e) => onDifficultyChange(e.target.value)}
               aria-label="Filter by difficulty"
-              className={`w-full h-9.5 pl-2.5 pr-8 bg-surface-2 text-xs font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer shadow-xs transition-colors ${difficulty
+              className={`w-full h-10 pl-2.5 pr-7 bg-surface-2 text-xs font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer shadow-xs transition-colors ${
+                difficulty
                   ? 'border-accent/60 text-accent font-semibold'
                   : 'border-line text-text-secondary'
-                }`}
+              }`}
             >
               <option value="">Difficulty</option>
               <option value="easy">Easy</option>
               <option value="medium">Medium</option>
               <option value="hard">Hard</option>
             </select>
-            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3.5 h-3.5" />
+            <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3.5 h-3.5" />
           </div>
 
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <select
               value={topic}
               onChange={(e) => onTopicChange(e.target.value)}
               aria-label="Filter by topic"
-              className={`w-full h-9.5 pl-2.5 pr-8 bg-surface-2 text-xs font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer truncate shadow-xs transition-colors ${topic
+              className={`w-full h-10 pl-2.5 pr-7 bg-surface-2 text-xs font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer truncate shadow-xs transition-colors ${
+                topic
                   ? 'border-accent/60 text-accent font-semibold'
                   : 'border-line text-text-secondary'
-                }`}
+              }`}
             >
               <option value="">Topic</option>
               {availableTopics.map((t) => (
@@ -235,14 +242,15 @@ export default function ProblemFilters({
                 </option>
               ))}
             </select>
-            <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3.5 h-3.5" />
+            <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3.5 h-3.5" />
           </div>
 
           {onExportCsv && (
             <button
               type="button"
               onClick={onExportCsv}
-              className="h-9.5 px-3 inline-flex items-center gap-1.5 text-xs font-mono text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 shadow-xs shrink-0"
+              disabled={filteredCount === 0}
+              className="h-10 px-3 inline-flex items-center gap-1.5 text-xs font-mono text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 shadow-xs shrink-0 disabled:opacity-45 cursor-pointer"
               title="Export filtered problems to CSV"
             >
               <Download className="w-3.5 h-3.5 text-muted" />
@@ -252,8 +260,12 @@ export default function ProblemFilters({
         </div>
       </div>
 
-      {/* 2. Quick Status Segmented Tabs */}
-      <div className="pt-2.5 border-t border-line/50 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      {/* 2. Quick Status Segmented Tabs (Wraps cleanly on narrow phones so no tab ever clips on the right) */}
+      <div
+        role="group"
+        aria-label="Status filters"
+        className="pt-2.5 border-t border-line/50 flex flex-wrap items-center gap-1.5 sm:gap-2"
+      >
         {statusTabs.map((tab) => {
           const isSelected = tab.active;
           return (
@@ -261,15 +273,19 @@ export default function ProblemFilters({
               key={tab.id}
               type="button"
               onClick={() => onStatusChange(isSelected && tab.value !== '' ? '' : tab.value)}
-              className={`whitespace-nowrap shrink-0 h-8.5 sm:h-9 px-3 sm:px-3.5 rounded-xl text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1.5 shadow-xs ${isSelected
+              className={`whitespace-nowrap shrink-0 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-[11px] sm:text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1.5 shadow-xs cursor-pointer ${
+                isSelected
                   ? tab.activeColor || 'bg-accent text-white font-semibold'
                   : 'bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover border border-line'
-                }`}
+              }`}
             >
               <span>{tab.label}</span>
               <span
-                className={`text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded font-semibold ${isSelected ? 'bg-black/25 text-white' : 'bg-surface/80 text-muted border border-line/60'
-                  }`}
+                className={`text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded font-semibold tabular-nums ${
+                  isSelected
+                    ? 'bg-black/20 text-white'
+                    : 'bg-surface text-text-secondary border border-line/70'
+                }`}
               >
                 {tab.count}
               </span>
@@ -296,7 +312,7 @@ export default function ProblemFilters({
                     setSearchInput('');
                     onSearchChange('');
                   }}
-                  className="text-muted hover:text-rose-400 ml-0.5 p-0.5"
+                  className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5 p-0.5"
                   aria-label="Remove search filter"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -311,7 +327,7 @@ export default function ProblemFilters({
                 <button
                   type="button"
                   onClick={() => onDifficultyChange('')}
-                  className="text-muted hover:text-rose-400 ml-0.5 p-0.5"
+                  className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5 p-0.5"
                   aria-label="Remove difficulty filter"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -326,7 +342,7 @@ export default function ProblemFilters({
                 <button
                   type="button"
                   onClick={() => onTopicChange('')}
-                  className="text-muted hover:text-rose-400 ml-0.5 p-0.5"
+                  className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5 p-0.5"
                   aria-label="Remove topic filter"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -343,7 +359,7 @@ export default function ProblemFilters({
                 <button
                   type="button"
                   onClick={() => onStatusChange('')}
-                  className="text-muted hover:text-rose-400 ml-0.5 p-0.5"
+                  className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5 p-0.5"
                   aria-label="Remove status filter"
                 >
                   <X className="w-3.5 h-3.5" />

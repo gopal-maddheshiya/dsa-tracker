@@ -235,10 +235,10 @@ export default function ViewLogModal({
                     </span>
                     {att.code && (
                       <span
-                        className={`text-[9px] px-1 py-0.2 rounded ${
+                        className={`text-[9px] px-1 py-0.5 rounded ${
                           isSelected
                             ? 'bg-white/20 text-white'
-                            : 'bg-surface text-amber-400 border border-line'
+                            : 'bg-surface text-amber-700 dark:text-amber-400 border border-line'
                         }`}
                       >
                         Java
@@ -302,12 +302,12 @@ export default function ViewLogModal({
                   <span
                     className={`inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-0.5 rounded-md border font-medium ${
                       currentAttempt.approach === 'brute_force'
-                        ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
                         : currentAttempt.approach === 'better'
-                        ? 'bg-sky-500/15 text-sky-400 border-sky-500/30'
+                        ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30'
                         : currentAttempt.approach === 'other'
-                        ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
-                        : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        ? 'bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30'
+                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                     }`}
                   >
                     <span
@@ -363,7 +363,7 @@ export default function ViewLogModal({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-text flex items-center gap-1.5">
-                    <Code2 className="w-3.5 h-3.5 text-amber-400" />
+                    <Code2 className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
                     <span>Java Solution Code</span>
                   </label>
                   {!currentAttempt.code && (
@@ -433,7 +433,7 @@ export default function ViewLogModal({
                   onClose();
                   onLogNewAttempt(problem);
                 }}
-                className="h-8.5 px-3.5 text-xs font-medium text-accent bg-accent/10 hover:bg-accent/20 border border-accent/30 rounded-lg transition-all active:scale-95 inline-flex items-center gap-1.5"
+                className="h-9 px-3.5 text-xs font-medium text-accent bg-accent/10 hover:bg-accent/20 border border-accent/30 rounded-lg transition-all active:scale-95 inline-flex items-center gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Log New Attempt</span>
@@ -445,7 +445,7 @@ export default function ViewLogModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8.5 px-4 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-lg transition-all active:scale-95"
+              className="h-9 px-4 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-lg transition-all active:scale-95"
             >
               Close
             </button>

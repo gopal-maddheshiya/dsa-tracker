@@ -101,14 +101,15 @@ assert(
 );
 console.log('✓ TopicWeaknessChart severity theming, layout, and toggle verified');
 
-// 7. HeatmapGrid borderless empty cells, interactive day inspector & streak
+// 7. HeatmapGrid borderless empty cells, capped 12W cube size, interactive day inspector & streak
 assert(
   heatmapContent.includes('border-transparent') &&
     heatmapContent.includes('<button') &&
     heatmapContent.includes('setSelectedCell') &&
+    heatmapContent.includes('max-w-[232px] sm:max-w-[290px]') &&
     heatmapContent.includes('heatmap-metrics') &&
     !heatmapContent.includes('🔥'),
-  'HeatmapGrid must render borderless inactive squares, accessible button cells, and Lucide metrics'
+  'HeatmapGrid must render borderless inactive squares, compact capped 12W sizing, accessible button cells, and Lucide metrics'
 );
 function verifyStreakCase(entries, anchor) {
   const activeSet = new Set(entries.filter((d) => d.count > 0).map((d) => d.date));
@@ -174,8 +175,10 @@ assert(
   'AppLayout must include accessible aria-current, valid badge sizing, frosted glass navbars, and laptop sidebar enhancements'
 );
 assert(
-  cssContent.includes('scroll-padding-top') && cssContent.includes('scroll-padding-bottom'),
-  'index.css must declare WCAG scroll-padding offsets for sticky top/bottom bars'
+  cssContent.includes('scroll-padding-top') &&
+    cssContent.includes('scroll-padding-bottom') &&
+    cssContent.includes('@container (min-width: 280px)'),
+  'index.css must declare WCAG scroll-padding offsets and side-by-side phone Difficulty container query'
 );
 console.log('✓ AppLayout navigation, sidebar, and scroll clearance contracts verified');
 
