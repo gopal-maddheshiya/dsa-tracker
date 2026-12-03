@@ -102,6 +102,10 @@ export default function AuthShell({
         <img
           src="/cinematic-desk.jpg"
           alt=""
+          width="1920"
+          height="1080"
+          fetchpriority="high"
+          decoding="async"
           className="w-full h-full object-cover object-left lg:object-center filter brightness-[0.85] contrast-[1.05] scale-[1.01]"
         />
 
@@ -137,8 +141,8 @@ export default function AuthShell({
         {sideShowcase ? (
           /* --- 2-COLUMN SPLIT (Showcase Left + Glowing Card Right) --- */
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-8 xl:gap-14">
-            {/* Left Column: Product Value Showcase floating over desk */}
-            <div data-gsap-auth className="hidden lg:flex lg:col-span-7 xl:col-span-7 h-full flex-col justify-start pr-2 xl:pr-6">
+            {/* Column 1 / Mobile Top: Product Value Showcase */}
+            <div data-gsap-auth className="flex lg:col-span-7 xl:col-span-7 h-full flex-col justify-start pr-0 lg:pr-2 xl:pr-6">
               {sideShowcase}
             </div>
 

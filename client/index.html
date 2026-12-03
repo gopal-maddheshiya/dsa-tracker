@@ -3,61 +3,166 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>DSA Tracker · Spaced Repetition Problem Tracker</title>
-    <meta name="description" content="Your DSA Journey, Simplified. Track your progress, stay consistent, and master coding interviews with deterministic spaced repetition, adaptive recommendations, and real-time weakness analytics." />
-    <meta name="keywords" content="DSA Tracker, LeetCode tracker, Data Structures, Algorithms, Coding Interview Prep, Spaced Repetition, Tech Interviews, FAANG preparation, Practice Tracker" />
+
+    <!-- Primary SEO Meta Tags -->
+    <title>DSA Tracker — Spaced Repetition LeetCode &amp; Coding Prep</title>
+    <meta
+      name="description"
+      content="Free DSA Tracker to log LeetCode &amp; GfG problems, detect weak topics, schedule Leitner spaced repetition reviews, and get Gemini AI coding prep coaching."
+    />
+    <meta
+      name="keywords"
+      content="DSA Tracker, DSA Practice Tracker, LeetCode Tracker, Data Structures and Algorithms Tracker, Spaced Repetition Coding Prep, GeeksforGeeks Tracker, Coding Interview Prep, Leitner Revision Queue, Topic Weakness Analytics, AI Study Coach"
+    />
     <meta name="author" content="DSA Tracker" />
+    <meta name="application-name" content="DSA Tracker" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <link rel="canonical" href="https://dsa-tracker-xi-weld.vercel.app/" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
 
     <!-- Open Graph / Facebook / WhatsApp / LinkedIn / Discord -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="DSA Tracker" />
+    <meta property="og:url" content="https://dsa-tracker-xi-weld.vercel.app/" />
     <meta property="og:title" content="DSA Tracker — Your DSA Journey, Simplified" />
-    <meta property="og:description" content="Track your progress, stay consistent, and master coding interviews with deterministic spaced repetition, adaptive recommendations, and real-time weakness analytics." />
-    <meta property="og:image" content="/og-image.png" />
-    <meta property="og:image:secure_url" content="/og-image.png" />
+    <meta
+      property="og:description"
+      content="Track LeetCode, GfG, CodeChef &amp; HackerRank problems with deterministic spaced repetition, real-time topic weakness analytics, and Gemini AI coaching."
+    />
+    <meta property="og:image" content="https://dsa-tracker-xi-weld.vercel.app/og-image.png" />
+    <meta property="og:image:secure_url" content="https://dsa-tracker-xi-weld.vercel.app/og-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1024" />
     <meta property="og:image:height" content="576" />
-    <meta property="og:image:alt" content="DSA Tracker — Your DSA Journey, Simplified" />
+    <meta property="og:image:alt" content="DSA Tracker — Spaced Repetition &amp; Coding Interview Analytics" />
     <meta property="og:locale" content="en_US" />
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://dsa-tracker-xi-weld.vercel.app/" />
     <meta name="twitter:title" content="DSA Tracker — Your DSA Journey, Simplified" />
-    <meta name="twitter:description" content="Track your progress, stay consistent, and master coding interviews with deterministic spaced repetition, adaptive recommendations, and real-time weakness analytics." />
-    <meta name="twitter:image" content="/og-image.png" />
-    <meta name="twitter:image:alt" content="DSA Tracker — Your DSA Journey, Simplified" />
+    <meta
+      name="twitter:description"
+      content="Track LeetCode, GfG &amp; CodeChef problems with deterministic spaced repetition, topic weakness analytics, and Gemini AI coaching."
+    />
+    <meta name="twitter:image" content="https://dsa-tracker-xi-weld.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="DSA Tracker — Spaced Repetition &amp; Coding Interview Analytics" />
 
-    <!-- Schema.org JSON-LD for Google Rich Snippets -->
+    <!-- Structured Data (Schema.org JSON-LD Graph for Google Rich Results) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "DSA Tracker",
-        "description": "Master Data Structures & Algorithms with deterministic spaced repetition, topic weakness analytics, and velocity tracking.",
-        "applicationCategory": "EducationalApplication",
-        "operatingSystem": "All",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "image": "/og-image.png"
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://dsa-tracker-xi-weld.vercel.app/#website",
+            "name": "DSA Tracker",
+            "alternateName": ["DSATracker", "DSA Practice Tracker", "DSA Interview Prep Tracker"],
+            "url": "https://dsa-tracker-xi-weld.vercel.app/",
+            "description": "An analytics-driven Data Structures & Algorithms tracker with deterministic spaced repetition and Gemini AI study coaching.",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://dsa-tracker-xi-weld.vercel.app/#app",
+            "name": "DSA Tracker",
+            "url": "https://dsa-tracker-xi-weld.vercel.app/",
+            "description": "Track coding problems across LeetCode, GeeksforGeeks, CodeChef, and HackerRank with separate attempt logs, Leitner spaced repetition queues, weakness analytics, and AI coaching.",
+            "applicationCategory": "EducationalApplication",
+            "applicationSubCategory": "Developer Tools & Interview Preparation",
+            "operatingSystem": "Web, Chrome, Windows, macOS, Android, iOS",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Deterministic Leitner spaced repetition queue (2, 5, and 14-day review intervals)",
+              "Gemini AI Study Coach with personalized topic weakness recommendations",
+              "Multi-platform problem bank (LeetCode, GeeksforGeeks, CodeChef, HackerRank)",
+              "Solve velocity trends, recall rate analytics, and topic mastery breakdown",
+              "Java scratchpad editor and instant demo workspace"
+            ],
+            "screenshot": "https://dsa-tracker-xi-weld.vercel.app/og-image.png",
+            "image": "https://dsa-tracker-xi-weld.vercel.app/og-image.png"
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://dsa-tracker-xi-weld.vercel.app/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is DSA Tracker?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "DSA Tracker is a free spaced repetition and analytics workspace designed for Data Structures and Algorithms interview preparation. It tracks every practice attempt, detects weak topics, and surfaces overdue problems before you forget them."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does spaced repetition work in DSA Tracker?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "DSA Tracker uses a deterministic Leitner-inspired queue: problems solved cleanly wait 14 days, problems needing revisit return in 5 days, and struggled problems resurface within 2 days with priority scoring."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Which coding platforms can I track?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You can track problems from LeetCode, GeeksforGeeks (GfG), CodeChef, HackerRank, and custom sources side by side with topic tags, difficulty levels, approach quality, and solve duration."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does DSA Tracker include AI coding prep guidance?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. The Analytics page includes a Gemini AI Study Coach that inspects your solve rate, recall score, and topic struggle metrics to suggest actionable next steps."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is DSA Tracker free to use?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes, DSA Tracker is free to use. You can create a free account, sign in with Google, or explore all 35 preloaded sample problems immediately using Try Demo Workspace."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
 
+    <!-- Icons & PWA Manifest -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#161618" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icon-192.svg" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="DSATracker" />
 
-    <!-- Google Fonts: Space Grotesk (Display) & DM Sans (Body) to match Portfolio aesthetic -->
+    <!-- Fonts & Third-Party Resource Hints (Non-blocking stylesheet for fast LCP) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet" />
+    <link rel="dns-prefetch" href="https://accounts.google.com" />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Space+Grotesk:wght@300..700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Space+Grotesk:wght@300..700&display=swap"
+      />
+    </noscript>
 
     <!-- Google Identity Services -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -89,6 +194,28 @@
   </head>
   <body class="bg-bg text-text antialiased min-h-screen">
     <div id="root"></div>
+
+    <noscript>
+      <main style="max-width:760px;margin:48px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6;">
+        <h1>DSA Tracker — Spaced Repetition LeetCode &amp; Coding Prep</h1>
+        <p>
+          DSA Tracker helps software engineers and students master Data Structures and Algorithms
+          with deterministic Leitner spaced repetition, topic weakness analytics, and Gemini AI study coaching.
+        </p>
+        <h2>Core Capabilities</h2>
+        <ul>
+          <li>Multi-platform problem bank for LeetCode, GeeksforGeeks, CodeChef, and HackerRank</li>
+          <li>Automated revision queue prioritizing struggled (2d) and revisit-needed (5d) problems</li>
+          <li>Real-time solve velocity, recall rate, and topic weakness analytics</li>
+          <li>Gemini AI Study Coach for targeted interview preparation</li>
+        </ul>
+        <p>
+          Please enable JavaScript to launch the interactive workspace, or visit
+          <a href="/login">Sign In</a> / <a href="/signup">Create a Free Account</a>.
+        </p>
+      </main>
+    </noscript>
+
     <script type="module" src="/src/main.jsx"></script>
     <script>
       if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {

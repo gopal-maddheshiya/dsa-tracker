@@ -14,7 +14,7 @@ export default function ProductValueShowcase() {
   // Subtle Typewriter Cycling Words for "into Progress."
   const words = ['into Progress.', 'into Mastery.', 'into Confidence.', 'into Consistency.'];
   const [wordIndex, setWordIndex] = useState(0);
-  const [displayText, setDisplayText] = useState('');
+  const [displayText, setDisplayText] = useState('into Progress.');
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export default function ProductValueShowcase() {
       </div>
 
       {/* 3. Four Feature Highlight Badges */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      <div className="hidden sm:flex flex-wrap items-center gap-2 pt-1">
         {pills.map((pill, idx) => (
           <div
             key={idx}

@@ -5,8 +5,10 @@ import ProtectedRoute from './ProtectedRoute';
 import PublicRoute from './PublicRoute';
 import AuthLoader from '../components/common/AuthLoader';
 import { lazyWithRetry } from '../lib/lazyRetry';
+import { useAuth } from '../context/AuthContext';
 
 // Resilient route-level code-splitting with automatic chunk retry
+const LandingPage = lazyWithRetry(() => import('../pages/LandingPage'));
 const DashboardPage = lazyWithRetry(() => import('../pages/DashboardPage'));
 const ProblemsPage = lazyWithRetry(() => import('../pages/ProblemsPage'));
 const ProblemDetailPage = lazyWithRetry(() => import('../pages/ProblemDetailPage'));
@@ -20,6 +22,24 @@ const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage
 const NotFoundPage = lazyWithRetry(() => import('../pages/NotFoundPage'));
 
 import LogoMark from '../components/common/LogoMark';
+
+function HomeEntryRoute() {
+  const { isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return <AuthLoader />;
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return (
+    <Suspense fallback={<AuthLoader />}>
+      <LandingPage />
+    </Suspense>
+  );
+}
 
 function ViewLoader() {
   return (
@@ -70,10 +90,12 @@ export default function AppRoutes() {
         }
       />
 
+      {/* Public Indexable Landing Entry (Authenticated users jump straight to /dashboard) */}
+      <Route path="/" element={<HomeEntryRoute />} />
+
       {/* Main Application Shell (Guarded) */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route
             path="/dashboard"
             element={

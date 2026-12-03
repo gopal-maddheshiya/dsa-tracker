@@ -1,8 +1,12 @@
 {
-  "name": "DSA Tracker · Spaced Repetition Problem Tracker",
+  "id": "/",
+  "name": "DSA Tracker — Spaced Repetition Problem Tracker",
   "short_name": "DSA Tracker",
-  "description": "Master Data Structures & Algorithms with deterministic spaced repetition, velocity tracking, and topic weakness analytics.",
-  "start_url": "/",
+  "description": "Free DSA Tracker for LeetCode, GeeksforGeeks & CodeChef with deterministic spaced repetition, topic weakness analytics, and Gemini AI study coaching.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/dashboard",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#161618",
   "theme_color": "#161618",
@@ -12,19 +16,39 @@
       "src": "/icon-192.svg",
       "type": "image/svg+xml",
       "sizes": "192x192",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "/icon-512.svg",
       "type": "image/svg+xml",
       "sizes": "512x512",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "/favicon.svg",
       "type": "image/svg+xml",
-      "sizes": "32x32",
+      "sizes": "any",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Revision Queue",
+      "short_name": "Revision",
+      "url": "/revision",
+      "description": "Open your daily spaced repetition review queue"
+    },
+    {
+      "name": "Problem Bank",
+      "short_name": "Problems",
+      "url": "/problems",
+      "description": "Browse and log DSA practice attempts"
+    },
+    {
+      "name": "Analytics & AI Coach",
+      "short_name": "Analytics",
+      "url": "/analytics",
+      "description": "View topic weakness metrics and Gemini AI coaching"
     }
   ],
   "categories": [

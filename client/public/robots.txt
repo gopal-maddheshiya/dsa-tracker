@@ -1,0 +1,15 @@
+# Robots rules for DSA Tracker
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /signup
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /problems
+Disallow: /revision
+Disallow: /analytics
+Disallow: /profile
+Disallow: /settings
+Disallow: /reset-password
+
+Sitemap: https://dsa-tracker-xi-weld.vercel.app/sitemap.xml

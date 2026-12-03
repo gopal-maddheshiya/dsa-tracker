@@ -6,11 +6,12 @@ import { NotificationProvider } from './context/NotificationContext';
 import { SmoothScrollProvider } from './components/common/SmoothScrollProvider';
 import AppRoutes from './routes/AppRoutes';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import SeoManager from './components/common/SeoManager';
 
 /**
  * Root App Component
  * Wraps error boundary, theme provider, browser router, smooth scroll provider,
- * authentication provider, and intelligent notifications provider.
+ * authentication provider, intelligent notifications provider, and dynamic route SEO manager.
  */
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <SmoothScrollProvider>
             <AuthProvider>
+              <SeoManager />
               <NotificationProvider>
                 <AppRoutes />
               </NotificationProvider>
