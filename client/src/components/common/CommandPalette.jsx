@@ -373,12 +373,12 @@ export default function CommandPalette({ isOpen, onClose }) {
                           <span>{item.title}</span>
                           {item.difficulty && (
                             <span
-                              className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded border ${
+                              className={`text-[9px] font-mono uppercase px-1.5 py-0.5 rounded border ${
                                 item.difficulty === 'easy'
-                                  ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                                  ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
                                   : item.difficulty === 'medium'
-                                  ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
-                                  : 'text-rose-400 bg-rose-500/10 border-rose-500/30'
+                                  ? 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30'
+                                  : 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/30'
                               }`}
                             >
                               {item.difficulty}

@@ -109,9 +109,12 @@ async function testProblemLayoutAndComponents() {
   const detailContent = fs.readFileSync(problemDetailPagePath, 'utf8');
   const viewLogContent = fs.readFileSync(viewLogModalPath, 'utf8');
   const deleteModalContent = fs.readFileSync(deleteModalPath, 'utf8');
+  const attemptModalContent = fs.readFileSync(path.join(componentsDir, 'AttemptFormModal.jsx'), 'utf8');
+  const problemModalContent = fs.readFileSync(path.join(componentsDir, 'ProblemFormModal.jsx'), 'utf8');
   assert.ok(!detailContent.includes('window.confirm'), 'ProblemDetailPage must not call blocking window.confirm');
   assert.ok(!detailContent.includes('alert('), 'ProblemDetailPage must not call blocking window.alert');
   assert.ok(deleteModalContent.includes('confirmLabel'), 'DeleteConfirmModal must support custom confirmation labels');
+  assert.ok(filtersContent.includes('mobileFiltersOpen'), 'ProblemFilters must provide collapsible mobile filter drawer');
 
   const checkedFiles = [
     ['ProblemStatsBar.jsx', statsContent],
@@ -121,6 +124,8 @@ async function testProblemLayoutAndComponents() {
     ['ProblemBadges.jsx', badgesContent],
     ['ProblemPagination.jsx', paginationContent],
     ['ViewLogModal.jsx', viewLogContent],
+    ['AttemptFormModal.jsx', attemptModalContent],
+    ['ProblemFormModal.jsx', problemModalContent],
     ['ProblemsPage.jsx', pageContent],
     ['ProblemDetailPage.jsx', detailContent],
   ];

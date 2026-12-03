@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCw, BookOpen, CheckCircle2, AlertCircle, ArrowRight, Search, X, Tag, Filter } from 'lucide-react';
+import { RotateCw, BookOpen, CheckCircle2, AlertCircle, ArrowRight, Search, X, Tag, Filter, Clock } from 'lucide-react';
 import { getRevisionQueue, getSummary, getHeatmap } from '../api/analytics.api.js';
 import problemsApi from '../api/problems.api.js';
 import RevisionSummary from '../components/revision/RevisionSummary.jsx';
@@ -87,16 +87,29 @@ export default function RevisionPage() {
   const [filterUrgency, setFilterUrgency] = useState('all'); // 'all' | 'due' | 'overdue' | 'hard'
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Extract unique topics present in the current revision queue
-  const availableTopics = useMemo(() => {
-    const set = new Set();
+  // Precompute topic counts and canonical queue ranks in single O(N) passes
+  const topicCountsMap = useMemo(() => {
+    const map = new Map();
     queue.forEach((item) => {
       if (Array.isArray(item.topics)) {
-        item.topics.forEach((t) => set.add(t));
+        item.topics.forEach((t) => map.set(t, (map.get(t) || 0) + 1));
       }
     });
-    return Array.from(set).sort();
+    return map;
   }, [queue]);
+
+  const queueRankMap = useMemo(() => {
+    const map = new Map();
+    queue.forEach((item, idx) => {
+      if (item?.id) map.set(item.id, idx);
+    });
+    return map;
+  }, [queue]);
+
+  // Extract unique topics present in the current revision queue
+  const availableTopics = useMemo(() => {
+    return Array.from(topicCountsMap.keys()).sort();
+  }, [topicCountsMap]);
 
   // Tab counts for urgency filters
   const urgencyCounts = useMemo(() => {
@@ -165,53 +178,52 @@ export default function RevisionPage() {
     !loading && !isBrandNewUser && queue.length === 0;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-12">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-line pb-5">
-        <div>
-          <span className="text-[10px] font-mono text-muted uppercase tracking-wider block mb-1">
-            Revision Intelligence
-          </span>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-text">
+    <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 pb-24 sm:pb-12">
+      {/* Unified Compact Page Header (Consistent with Problems section) */}
+      <div className="space-y-1.5 sm:space-y-2 border-b border-line pb-4 sm:pb-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text truncate">
               Revision Queue
             </h1>
             {!loading && queue.length > 0 && (
-              <span className="text-[11px] font-mono text-muted bg-surface-2 px-2 py-0.5 rounded border border-line">
+              <span className="text-[11px] sm:text-xs font-mono font-medium text-muted bg-surface-2 px-2 sm:px-2.5 py-0.5 rounded-md border border-line whitespace-nowrap shrink-0">
                 {filteredQueue.length === queue.length
-                  ? `${queue.length} problems`
-                  : `${filteredQueue.length} of ${queue.length} problems`}
+                  ? queue.length
+                  : `${filteredQueue.length}/${queue.length}`}
+                <span className="hidden sm:inline"> in queue</span>
               </span>
             )}
           </div>
-          <p className="text-xs text-text-secondary mt-1 max-w-xl">
-            The problems that deserve your attention next, prioritized by the Leitner retention model.
-          </p>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => loadRevisionData(true)}
+              disabled={isRefreshing}
+              title="Refresh revision queue"
+              aria-label="Refresh revision queue"
+              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text bg-surface hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent shadow-xs"
+            >
+              <RotateCw
+                className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
+              />
+            </button>
+
+            <Link
+              to="/problems"
+              className="h-9 inline-flex items-center gap-1.5 px-3 sm:px-3.5 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 shadow-xs whitespace-nowrap shrink-0"
+            >
+              <span className="sm:hidden">Problems</span>
+              <span className="hidden sm:inline">All problems</span>
+              <ArrowRight className="w-3.5 h-3.5 text-muted" />
+            </Link>
+          </div>
         </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => loadRevisionData(true)}
-            disabled={isRefreshing}
-            title="Refresh revision queue"
-            aria-label="Refresh revision queue"
-            className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-hover border border-line rounded-md transition-all duration-150 active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
-          >
-            <RotateCw
-              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
-            />
-          </button>
-
-          <Link
-            to="/problems"
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-md transition-all duration-150 active:scale-95 shadow-xs"
-          >
-            <span>All problems</span>
-            <ArrowRight className="w-3.5 h-3.5 text-muted" />
-          </Link>
-        </div>
+        <p className="text-xs sm:text-sm text-text-secondary">
+          Problems prioritized for review by your Leitner spaced-repetition intervals.
+        </p>
       </div>
 
       {/* Top Queue Metrics */}
@@ -221,37 +233,26 @@ export default function RevisionPage() {
       <AlgorithmExplainer />
 
       {/* Primary Queue Section */}
-      <div className="space-y-4">
-        {/* Section Title & Subtitle */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-line pb-3 gap-2">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-semibold tracking-tight text-text">
-              Prioritized Queue
-            </h2>
-            {!loading && queue.length > 0 && (
-              <span className="text-[11px] font-mono text-muted bg-surface-2 px-2 py-0.5 rounded border border-line">
-                {filteredQueue.length === queue.length
-                  ? `${queue.length} problems`
-                  : `${filteredQueue.length} of ${queue.length} shown`}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-muted flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              Leitner Score Descending
-            </span>
-          </div>
+      <div className="space-y-3 sm:space-y-4">
+        {/* Sleek Queue Section Sub-Header */}
+        <div className="flex items-center justify-between gap-2 pb-1">
+          <h2 className="text-sm sm:text-base font-semibold tracking-tight text-text">
+            Prioritized Queue
+          </h2>
+          <span className="text-[11px] font-mono text-muted flex items-center gap-1.5 shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+            <span className="hidden sm:inline">Leitner Score Descending</span>
+            <span className="sm:hidden">Score Desc</span>
+          </span>
         </div>
 
         {/* Filter & Search Control Panel */}
         {!loading && queue.length > 0 && (
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-surface border border-line shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05),0_2px_8px_-2px_rgba(0,0,0,0.2)] space-y-2.5 min-w-0 max-w-full overflow-hidden">
+          <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl specular-card space-y-2 sm:space-y-2.5 min-w-0 max-w-full overflow-hidden">
             {/* Row 1: Urgency Status Tabs + Search Input */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-              {/* Urgency Tabs */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-2.5">
+              {/* Urgency Tabs (Wraps cleanly on narrow phones so Hard tab never hides off-screen) */}
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setFilterUrgency('all')}
@@ -271,11 +272,12 @@ export default function RevisionPage() {
                   onClick={() => setFilterUrgency(filterUrgency === 'due' ? 'all' : 'due')}
                   className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg text-xs font-mono font-medium transition-all active:scale-95 inline-flex items-center gap-1.5 ${filterUrgency === 'due'
                       ? 'bg-amber-500 text-white shadow-xs'
-                      : 'bg-surface-2 text-text-secondary hover:text-amber-400 hover:bg-surface-hover border border-line'
+                      : 'bg-surface-2 text-text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-surface-hover border border-line'
                     }`}
                 >
-                  <span>⚡ Due now</span>
-                  <span className={`text-[10px] px-1 rounded ${filterUrgency === 'due' ? 'bg-black/20 text-white font-semibold' : 'text-amber-400/90'}`}>
+                  <Clock className="w-3 h-3 shrink-0" />
+                  <span>Due now</span>
+                  <span className={`text-[10px] px-1 rounded ${filterUrgency === 'due' ? 'bg-black/20 text-white font-semibold' : 'text-amber-700 dark:text-amber-400/90'}`}>
                     {urgencyCounts.due}
                   </span>
                 </button>
@@ -285,11 +287,12 @@ export default function RevisionPage() {
                   onClick={() => setFilterUrgency(filterUrgency === 'overdue' ? 'all' : 'overdue')}
                   className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg text-xs font-mono font-medium transition-all active:scale-95 inline-flex items-center gap-1.5 ${filterUrgency === 'overdue'
                       ? 'bg-rose-500 text-white shadow-xs'
-                      : 'bg-surface-2 text-text-secondary hover:text-rose-400 hover:bg-surface-hover border border-line'
+                      : 'bg-surface-2 text-text-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-surface-hover border border-line'
                     }`}
                 >
-                  <span>⚠️ Overdue</span>
-                  <span className={`text-[10px] px-1 rounded ${filterUrgency === 'overdue' ? 'bg-black/20 text-white font-semibold' : 'text-rose-400/90'}`}>
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  <span>Overdue</span>
+                  <span className={`text-[10px] px-1 rounded ${filterUrgency === 'overdue' ? 'bg-black/20 text-white font-semibold' : 'text-rose-700 dark:text-rose-400/90'}`}>
                     {urgencyCounts.overdue}
                   </span>
                 </button>
@@ -299,7 +302,7 @@ export default function RevisionPage() {
                   onClick={() => setFilterUrgency(filterUrgency === 'hard' ? 'all' : 'hard')}
                   className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg text-xs font-mono font-medium transition-all active:scale-95 inline-flex items-center gap-1.5 ${filterUrgency === 'hard'
                       ? 'bg-purple-600 text-white shadow-xs'
-                      : 'bg-surface-2 text-text-secondary hover:text-purple-400 hover:bg-surface-hover border border-line'
+                      : 'bg-surface-2 text-text-secondary hover:text-purple-600 dark:hover:text-purple-400 hover:bg-surface-hover border border-line'
                     }`}
                 >
                   <span>Hard</span>
@@ -317,7 +320,7 @@ export default function RevisionPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter queue by title or tag..."
-                  className="w-full bg-surface-2 border border-line rounded-lg pl-8 pr-7 py-1.5 text-xs text-text placeholder-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                  className="w-full h-9 sm:h-8 bg-surface-2 border border-line rounded-lg pl-8 pr-7 text-xs text-text placeholder-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                 />
                 {searchQuery && (
                   <button
@@ -349,7 +352,7 @@ export default function RevisionPage() {
                   All Topics
                 </button>
                 {availableTopics.map((t) => {
-                  const topicCount = queue.filter((item) => item.topics?.includes(t)).length;
+                  const topicCount = topicCountsMap.get(t) || 0;
                   const isSelected = filterTopic === t;
                   return (
                     <button
@@ -382,7 +385,7 @@ export default function RevisionPage() {
                     <button
                       type="button"
                       onClick={() => setFilterUrgency('all')}
-                      className="text-muted hover:text-rose-400 ml-0.5"
+                      className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -395,7 +398,7 @@ export default function RevisionPage() {
                     <button
                       type="button"
                       onClick={() => setFilterTopic('')}
-                      className="text-muted hover:text-rose-400 ml-0.5"
+                      className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -408,7 +411,7 @@ export default function RevisionPage() {
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="text-muted hover:text-rose-400 ml-0.5"
+                      className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -455,8 +458,8 @@ export default function RevisionPage() {
 
         {/* Localized Error State */}
         {!loading && error && (
-          <div className="p-8 border border-line rounded-lg flex flex-col items-center justify-center text-center bg-surface/60 space-y-3">
-            <div className="w-10 h-10 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
+          <div className="p-8 rounded-2xl specular-card flex flex-col items-center justify-center text-center space-y-3">
+            <div className="w-10 h-10 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-600 dark:text-rose-400">
               <AlertCircle className="w-5 h-5" />
             </div>
             <div>
@@ -479,7 +482,7 @@ export default function RevisionPage() {
 
         {/* Brand-New Account State */}
         {!loading && !error && isBrandNewUser && (
-          <div className="p-10 border border-dashed border-line rounded-lg flex flex-col items-center justify-center text-center bg-surface/40 space-y-3">
+          <div className="p-10 rounded-2xl specular-card border-dashed flex flex-col items-center justify-center text-center space-y-3">
             <div className="w-10 h-10 rounded-full bg-surface-2 border border-line flex items-center justify-center text-accent">
               <BookOpen className="w-5 h-5" />
             </div>
@@ -503,8 +506,8 @@ export default function RevisionPage() {
 
         {/* Caught-Up Queue State */}
         {!loading && !error && isQueueClear && (
-          <div className="p-10 border border-line rounded-lg flex flex-col items-center justify-center text-center bg-surface/40 space-y-3">
-            <div className="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+          <div className="p-10 rounded-2xl specular-card flex flex-col items-center justify-center text-center space-y-3">
+            <div className="w-10 h-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
@@ -533,7 +536,7 @@ export default function RevisionPage() {
                 <RevisionCard
                   key={item.id || index}
                   item={item}
-                  index={index}
+                  index={queueRankMap.get(item.id) ?? index}
                   onQuickLog={(p) => {
                     setEditingAttemptData(null);
                     setAttemptingProblem(p);
@@ -542,7 +545,7 @@ export default function RevisionPage() {
                 />
               ))
             ) : (
-              <div className="p-10 border border-line/80 rounded-xl text-center bg-surface/50 backdrop-blur-xs space-y-3">
+              <div className="p-10 rounded-2xl specular-card text-center space-y-3">
                 <div className="w-10 h-10 rounded-full bg-surface-2 border border-line flex items-center justify-center text-muted mx-auto">
                   <Filter className="w-4 h-4 text-muted" />
                 </div>
@@ -586,10 +589,10 @@ export default function RevisionPage() {
           isOpen={Boolean(viewingLogProblem)}
           onClose={() => setViewingLogProblem(null)}
           problem={viewingLogProblem}
-          onEditAttempt={(att) => {
+          onEditAttempt={(problem, att) => {
             setViewingLogProblem(null);
             setEditingAttemptData(att);
-            setAttemptingProblem(viewingLogProblem);
+            setAttemptingProblem(problem);
           }}
           onLogNewAttempt={(prob) => {
             setViewingLogProblem(null);

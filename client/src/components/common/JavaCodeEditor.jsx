@@ -1,15 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Code2,
-  Copy,
-  Check,
-  RotateCcw,
   Sparkles,
   Maximize2,
   Minimize2,
-  FileCode2,
-  ChevronDown,
-  Layers,
 } from 'lucide-react';
 import {
   highlightJavaCode,
@@ -44,13 +38,26 @@ export default function JavaCodeEditor({
   allowApproachSelection = true,
   problemTitle,
 }) {
-  const [copied, setCopied] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState(null);
   const [activeLine, setActiveLine] = useState(1);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [canScrollVertically, setCanScrollVertically] = useState(false);
+
+  useEffect(() => {
+    if (!pendingConfirm) return undefined;
+    const timer = setTimeout(() => setPendingConfirm(null), 3000);
+    return () => clearTimeout(timer);
+  }, [pendingConfirm]);
+
+  useEffect(() => {
+    setPendingConfirm(null);
+  }, [value]);
 
   const textareaRef = useRef(null);
   const preRef = useRef(null);
+  const readOnlyRef = useRef(null);
   const lineGutterRef = useRef(null);
+  const wheelRemainderRef = useRef(0);
 
   // Split lines for line numbers
   const lines = useMemo(() => {
@@ -66,6 +73,25 @@ export default function JavaCodeEditor({
   const highlightedHtml = useMemo(() => {
     return highlightJavaCode(value || '');
   }, [value]);
+
+  // Measure whether code content actually overflows the editor vertically.
+  // When it does not overflow, keep overflow-y: hidden so wheel, trackpad,
+  // and touch swipes natively chain to the enclosing modal or page without trapping.
+  useEffect(() => {
+    const measureOverflow = () => {
+      const target = readOnly ? readOnlyRef.current : textareaRef.current;
+      if (!target) {
+        setCanScrollVertically(false);
+        return;
+      }
+      setCanScrollVertically(target.scrollHeight > target.clientHeight + 2);
+    };
+    measureOverflow();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', measureOverflow);
+      return () => window.removeEventListener('resize', measureOverflow);
+    }
+  }, [value, readOnly, isExpanded, minHeight, maxHeight]);
 
   // Synchronize scrolling between textarea, highlight layer, and line number gutter
   const handleScroll = (e) => {
@@ -171,213 +197,253 @@ export default function JavaCodeEditor({
     }
   };
 
-  // Copy code handler
-  const handleCopy = async () => {
-    if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error('Failed to copy code:', err);
-    }
-  };
-
-  // Load starter template
+  // Load starter template (two-tap confirmation when code is non-empty)
   const handleLoadTemplate = () => {
-    if (value && value.trim().length > 0) {
-      if (!window.confirm('Replace existing code with standard Java template?')) {
-        return;
-      }
+    if (value && value.trim().length > 0 && pendingConfirm !== 'template') {
+      setPendingConfirm('template');
+      return;
     }
+    setPendingConfirm(null);
     onChange && onChange(DEFAULT_JAVA_TEMPLATE);
     if (textareaRef.current) {
       textareaRef.current.focus();
     }
   };
 
-  // Wheel forwarding to parent container when code editor reaches boundaries or is non-scrollable
-  const handleEditorWheel = (e) => {
-    const el = textareaRef.current;
-    if (!el) return;
-    const isScrollable = el.scrollHeight > el.clientHeight + 4;
-    if (!isScrollable) {
-      const modalScroll = el.closest('.overflow-y-auto') || el.closest('[data-lenis-prevent]');
-      if (modalScroll && modalScroll !== el) {
-        modalScroll.scrollTop += e.deltaY;
-      }
-      return;
-    }
-    const atTop = el.scrollTop <= 0 && e.deltaY < 0;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && e.deltaY > 0;
-    if (atTop || atBottom) {
-      const modalScroll = el.closest('.overflow-y-auto') || el.closest('[data-lenis-prevent]');
-      if (modalScroll && modalScroll !== el) {
-        modalScroll.scrollTop += e.deltaY;
-      }
-    }
+  // Normalize wheel delta (supports pixels, lines, pages, and fractional trackpads)
+  const normalizeWheelDeltaPx = (e, referenceHeight = 320) => {
+    let delta = e.deltaY || 0;
+    if (e.deltaMode === 1) delta *= 20;
+    else if (e.deltaMode === 2) delta *= referenceHeight;
+    return delta;
   };
 
-  const handleReadOnlyWheel = (e) => {
-    const el = e.currentTarget;
-    if (!el) return;
-    const isScrollable = el.scrollHeight > el.clientHeight + 4;
-    if (!isScrollable) {
-      const modalScroll = el.closest('.overflow-y-auto') || el.closest('[data-lenis-prevent]');
-      if (modalScroll && modalScroll !== el) {
-        modalScroll.scrollTop += e.deltaY;
+  // Walk DOM ancestors to find the nearest actually-scrollable container (or window fallback)
+  const scrollEnclosingContainer = (startNode, deltaPx) => {
+    if (!startNode || typeof window === 'undefined' || !deltaPx) return;
+    wheelRemainderRef.current += deltaPx;
+    const step =
+      wheelRemainderRef.current > 0
+        ? Math.floor(wheelRemainderRef.current)
+        : Math.ceil(wheelRemainderRef.current);
+    if (step === 0) return;
+    wheelRemainderRef.current -= step;
+
+    let curr = startNode.parentElement;
+    while (curr && curr !== document.body && curr !== document.documentElement) {
+      const style = window.getComputedStyle(curr);
+      const oy = style.overflowY;
+      if (
+        (oy === 'auto' || oy === 'scroll' || oy === 'overlay') &&
+        curr.scrollHeight > curr.clientHeight + 2
+      ) {
+        const prevTop = curr.scrollTop;
+        curr.scrollTop = prevTop + step;
+        if (curr.scrollTop !== prevTop) return;
       }
-      return;
+      curr = curr.parentElement;
     }
-    const atTop = el.scrollTop <= 0 && e.deltaY < 0;
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && e.deltaY > 0;
-    if (atTop || atBottom) {
-      const modalScroll = el.closest('.overflow-y-auto') || el.closest('[data-lenis-prevent]');
-      if (modalScroll && modalScroll !== el) {
-        modalScroll.scrollTop += e.deltaY;
-      }
-    }
+    window.scrollBy({ top: step, behavior: 'auto' });
   };
 
-  // Clear code
+  // Unified wheel forwarding across the entire JavaCodeEditor surface (header, gutter, code, footer):
+  // - If code pane itself is vertically scrollable and not at edge, let native editor scroll happen.
+  // - Otherwise (short code, non-scrollable sub-regions, or boundary), seamlessly scroll the modal/page.
+  const handleContainerWheel = (e) => {
+    if (isExpanded || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    const scrollTarget = readOnly ? readOnlyRef.current : textareaRef.current;
+    const referenceH = scrollTarget?.clientHeight || 320;
+    const deltaPx = normalizeWheelDeltaPx(e, referenceH);
+
+    const hoveredInsideCode =
+      scrollTarget && e.target instanceof Node && (scrollTarget === e.target || scrollTarget.contains(e.target));
+
+    if (hoveredInsideCode && scrollTarget) {
+      const scrollable = scrollTarget.scrollHeight > scrollTarget.clientHeight + 2;
+      if (scrollable) {
+        const atTop = scrollTarget.scrollTop <= 0 && deltaPx < 0;
+        const atBottom =
+          scrollTarget.scrollTop + scrollTarget.clientHeight >= scrollTarget.scrollHeight - 2 && deltaPx > 0;
+        if (!atTop && !atBottom) {
+          return; // Native scrolling handles internal editor scrolling cleanly
+        }
+      }
+    }
+
+    scrollEnclosingContainer(e.currentTarget, deltaPx);
+  };
+
+  // Clear code (two-tap confirmation when code is non-empty)
   const handleClear = () => {
-    if (value && value.trim().length > 0) {
-      if (window.confirm('Clear all code?')) {
-        onChange && onChange('');
-      }
+    if (!value || value.trim().length === 0) return;
+    if (pendingConfirm !== 'clear') {
+      setPendingConfirm('clear');
+      return;
     }
+    setPendingConfirm(null);
+    onChange && onChange('');
   };
 
   const selectedApproach =
     APPROACH_OPTIONS.find((opt) => opt.value === approach) || APPROACH_OPTIONS[0];
 
+  const parsePx = (val, fallback) => {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const minPx = parsePx(minHeight, 160);
+  const maxPx = parsePx(maxHeight, 340);
+  const computedHeightPx = Math.min(maxPx, Math.max(minPx, lineCount * 20 + 28));
+
   return (
     <div
-      data-lenis-prevent
-      className={`rounded-xl border border-line bg-[#0d1117] shadow-xl overflow-hidden flex flex-col transition-all duration-200 ${
-        isExpanded ? 'fixed inset-4 z-50 shadow-2xl max-h-none' : ''
-      }`}
+      data-lenis-prevent={canScrollVertically || isExpanded ? 'true' : undefined}
+      onWheel={handleContainerWheel}
+      className={`rounded-xl border border-line bg-[#0d1117] shadow-xl overflow-hidden flex flex-col transition-all duration-200 max-w-full ${isExpanded ? 'fixed inset-2 sm:inset-4 z-50 shadow-2xl max-h-none' : ''
+        }`}
     >
       {/* 1. Editor Top Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#161b22] border-b border-line/80 select-none">
-        <div className="flex items-center gap-2.5">
-          {/* Language Indicator */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#21262d] border border-line/60 text-xs font-mono font-medium text-amber-300 shadow-xs">
-            <Code2 className="w-3.5 h-3.5 text-amber-400" />
-            <span>Java</span>
-            <span className="text-[10px] text-muted font-sans font-normal ml-0.5">
-              JDK 17/21
-            </span>
+      <div className="flex flex-col gap-2 px-3 sm:px-3.5 py-2.5 bg-[#161b22] border-b border-line/80 select-none">
+        {/* Top sub-row: Language badge on left, action controls on right */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {/* Language Indicator */}
+            <div className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-md bg-[#21262d] border border-line/60 text-xs font-mono font-medium text-amber-300 shadow-xs whitespace-nowrap shrink-0">
+              <Code2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>Java</span>
+              <span className="text-[10px] text-muted font-sans font-normal ml-0.5 hidden sm:inline">
+                JDK 17/21
+              </span>
+            </div>
+
+            {!allowApproachSelection && (
+              <div
+                className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-md text-[11px] sm:text-xs font-medium border truncate ${selectedApproach.badgeClass}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${selectedApproach.dotClass}`} />
+                <span className="truncate">{selectedApproach.label}</span>
+              </div>
+            )}
           </div>
 
-          {/* Current Approach Tag or Selector Trigger */}
-          {allowApproachSelection ? (
-            <div className="flex items-center gap-1">
-              <span className="text-[11px] text-muted hidden sm:inline">Approach:</span>
-              <div className="flex items-center gap-1 p-0.5 bg-[#0d1117] rounded-lg border border-line/80">
-                {APPROACH_OPTIONS.map((opt) => {
-                  const isCur = approach === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => onApproachChange && onApproachChange(opt.value)}
-                      title={opt.description}
-                      className={`px-2 py-0.5 text-[11px] font-medium rounded-md transition-all duration-150 flex items-center gap-1.5 ${
-                        isCur
-                          ? `${opt.badgeClass} border shadow-xs font-semibold`
-                          : 'text-text-secondary hover:text-text hover:bg-[#21262d]'
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${opt.dotClass}`} />
-                      <span>{opt.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium border ${selectedApproach.badgeClass}`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${selectedApproach.dotClass}`} />
-              <span>{selectedApproach.label}</span>
-            </div>
-          )}
-        </div>
+          {/* Action Controls */}
+          <div className="flex items-center gap-1 sm:gap-1.5 text-xs text-muted shrink-0">
+            {/* Metrics */}
+            <span className="text-[11px] font-mono text-muted hidden lg:inline px-1.5">
+              {lineCount} {lineCount === 1 ? 'line' : 'lines'} · {charCount} chars
+            </span>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-1.5 text-xs text-muted">
-          {/* Metrics */}
-          <span className="text-[11px] font-mono text-muted hidden md:inline px-1.5">
-            {lineCount} {lineCount === 1 ? 'line' : 'lines'} · {charCount} chars
-          </span>
-
-          {!readOnly && (
-            <>
-              {/* Load Template */}
-              <button
-                type="button"
-                onClick={handleLoadTemplate}
-                title="Load clean Java solution boilerplate"
-                className="px-2 py-1 text-[11px] font-mono text-muted hover:text-text bg-[#21262d] hover:bg-[#30363d] rounded border border-line/60 transition-colors inline-flex items-center gap-1"
-              >
-                <Sparkles className="w-3 h-3 text-amber-400" />
-                <span className="hidden sm:inline">Template</span>
-              </button>
-
-              {/* Clear */}
-              {charCount > 0 && (
+            {!readOnly && (
+              <>
+                {/* Load Template */}
                 <button
                   type="button"
-                  onClick={handleClear}
-                  title="Clear code"
-                  className="px-2 py-1 text-[11px] font-mono text-muted hover:text-danger bg-[#21262d] hover:bg-danger/15 rounded border border-line/60 transition-colors"
+                  onClick={handleLoadTemplate}
+                  title={
+                    pendingConfirm === 'template'
+                      ? 'Click again to replace current code with template'
+                      : 'Load clean Java solution boilerplate'
+                  }
+                  className={`px-2 py-1 text-[11px] font-mono rounded border transition-colors inline-flex items-center gap-1 shrink-0 ${
+                    pendingConfirm === 'template'
+                      ? 'text-amber-300 bg-amber-500/15 border-amber-500/40'
+                      : 'text-muted hover:text-text bg-[#21262d] hover:bg-[#30363d] border-line/60'
+                  }`}
                 >
-                  Clear
+                  <Sparkles className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span className={pendingConfirm === 'template' ? 'inline' : 'hidden sm:inline'}>
+                    {pendingConfirm === 'template' ? 'Replace?' : 'Template'}
+                  </span>
                 </button>
-              )}
-            </>
-          )}
 
-          {/* Morphing Animated Copy Button */}
-          <CopyButton
-            text={value}
-            label="Copy"
-            copiedLabel="Copied!"
-            disabled={charCount === 0}
-            className="!px-2.5 !py-1 !text-[11px] !bg-[#21262d] hover:!bg-[#30363d]"
-          />
-
-          {/* Expand / Minimize Toggle */}
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            title={isExpanded ? 'Exit full screen' : 'Full screen editor'}
-            className="p-1 text-muted hover:text-text bg-[#21262d] hover:bg-[#30363d] rounded border border-line/60 transition-colors"
-          >
-            {isExpanded ? (
-              <Minimize2 className="w-3.5 h-3.5" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5" />
+                {/* Clear */}
+                {charCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    title={pendingConfirm === 'clear' ? 'Click again to clear code' : 'Clear code'}
+                    className={`px-2 py-1 text-[11px] font-mono rounded border transition-colors shrink-0 ${
+                      pendingConfirm === 'clear'
+                        ? 'text-danger bg-danger/15 border-danger/40 font-semibold'
+                        : 'text-muted hover:text-danger bg-[#21262d] hover:bg-danger/15 border-line/60'
+                    }`}
+                  >
+                    {pendingConfirm === 'clear' ? 'Confirm?' : 'Clear'}
+                  </button>
+                )}
+              </>
             )}
-          </button>
+
+            {/* Morphing Animated Copy Button */}
+            <CopyButton
+              text={value}
+              label="Copy"
+              copiedLabel="Copied!"
+              disabled={charCount === 0}
+              className="!px-2 sm:!px-2.5 !py-1 !text-[11px] !bg-[#21262d] hover:!bg-[#30363d] shrink-0"
+            />
+
+            {/* Expand / Minimize Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsExpanded(!isExpanded)}
+              title={isExpanded ? 'Exit full screen' : 'Full screen editor'}
+              aria-label={isExpanded ? 'Exit full screen' : 'Full screen editor'}
+              className="p-1 text-muted hover:text-text bg-[#21262d] hover:bg-[#30363d] rounded border border-line/60 transition-colors shrink-0"
+            >
+              {isExpanded ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* Approach Selector row: cleanly wraps on narrow mobile viewports with zero clipping */}
+        {allowApproachSelection && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-line/40 min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-mono text-muted hidden sm:inline shrink-0">
+              Approach:
+            </span>
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 p-0.5 bg-[#0d1117] rounded-lg border border-line/80 w-full sm:w-auto">
+              {APPROACH_OPTIONS.map((opt) => {
+                const isCur = approach === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onApproachChange && onApproachChange(opt.value)}
+                    title={opt.description}
+                    className={`justify-center px-2 py-1 text-[10.5px] sm:text-[11px] font-medium rounded-md transition-all duration-150 inline-flex items-center gap-1 whitespace-nowrap ${isCur
+                        ? `${opt.badgeClass} border shadow-xs font-semibold`
+                        : 'text-text-secondary hover:text-text hover:bg-[#21262d]'
+                      }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${opt.dotClass}`} />
+                    <span>{opt.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 2. Code Area with Line Numbers Gutter */}
       <div
-        className="relative flex flex-1 overflow-hidden font-mono text-xs"
+        className="relative flex overflow-hidden font-mono text-xs"
         style={{
-          minHeight: isExpanded ? 'calc(100vh - 120px)' : minHeight,
-          maxHeight: isExpanded ? 'calc(100vh - 120px)' : maxHeight,
+          height: isExpanded ? 'calc(100dvh - 140px)' : `${computedHeightPx}px`,
+          minHeight: isExpanded ? 'calc(100dvh - 140px)' : minHeight,
+          maxHeight: isExpanded ? 'calc(100dvh - 140px)' : maxHeight,
         }}
       >
         {/* Line Numbers Gutter */}
         <div
           ref={lineGutterRef}
           aria-hidden="true"
-          className="w-12 bg-[#0d1117] border-r border-line/70 select-none overflow-hidden shrink-0 py-3 text-right pr-2.5 leading-[20px]"
+          className="w-9 sm:w-12 bg-[#0d1117] border-r border-line/70 select-none overflow-hidden shrink-0 py-3 text-right pr-2 sm:pr-2.5 leading-[20px]"
         >
           {lines.map((_, idx) => {
             const lineNum = idx + 1;
@@ -385,11 +451,10 @@ export default function JavaCodeEditor({
             return (
               <div
                 key={lineNum}
-                className={`font-mono text-[11px] transition-colors ${
-                  isCur
+                className={`font-mono text-[10.5px] sm:text-[11px] h-[20px] leading-[20px] transition-colors ${isCur
                     ? 'text-amber-400 font-bold drop-shadow-[0_0_6px_rgba(251,191,36,0.5)]'
                     : 'text-slate-500/60'
-                }`}
+                  }`}
               >
                 {lineNum}
               </div>
@@ -405,7 +470,7 @@ export default function JavaCodeEditor({
               <pre
                 ref={preRef}
                 aria-hidden="true"
-                className="absolute inset-0 p-3 m-0 overflow-hidden font-mono text-xs leading-[20px] whitespace-pre pointer-events-none select-none tab-size-4"
+                className="absolute inset-0 p-3 m-0 overflow-hidden font-mono text-[11.5px] sm:text-xs leading-[20px] whitespace-pre pointer-events-none select-none tab-size-4"
                 dangerouslySetInnerHTML={{
                   __html: highlightedHtml + (value?.endsWith('\n') ? ' ' : ''),
                 }}
@@ -420,7 +485,6 @@ export default function JavaCodeEditor({
                   updateActiveLine();
                 }}
                 onScroll={handleScroll}
-                onWheel={handleEditorWheel}
                 onKeyDown={handleKeyDown}
                 onClick={updateActiveLine}
                 onKeyUp={updateActiveLine}
@@ -429,18 +493,20 @@ export default function JavaCodeEditor({
                 autoCapitalize="off"
                 autoComplete="off"
                 autoCorrect="off"
-                className="absolute inset-0 p-3 m-0 w-full h-full font-mono text-xs leading-[20px] whitespace-pre bg-transparent text-transparent caret-amber-400 resize-none border-0 outline-none focus:ring-0 selection:bg-indigo-500/30 selection:text-transparent placeholder:text-slate-500/50 tab-size-4 overflow-auto"
+                className={`absolute inset-0 p-3 m-0 w-full h-full font-mono text-[11.5px] sm:text-xs leading-[20px] whitespace-pre bg-transparent text-transparent caret-amber-400 resize-none border-0 outline-none focus:ring-0 selection:bg-indigo-500/30 selection:text-transparent placeholder:text-slate-500/50 tab-size-4 overflow-x-auto ${canScrollVertically ? 'overflow-y-auto' : 'overflow-y-hidden touch-pan-y'
+                  }`}
               />
             </>
           ) : (
             /* Read-only interactive scroll wrapper */
             <div
+              ref={readOnlyRef}
               onScroll={handleScroll}
-              onWheel={handleReadOnlyWheel}
-              className="absolute inset-0 p-3 m-0 overflow-auto font-mono text-xs leading-[20px] whitespace-pre tab-size-4 select-text"
+              className={`absolute inset-0 p-3 m-0 font-mono text-[11.5px] sm:text-xs leading-[20px] whitespace-pre tab-size-4 select-text overflow-x-auto ${canScrollVertically ? 'overflow-y-auto' : 'overflow-y-hidden touch-pan-y'
+                }`}
             >
               <pre
-                className="m-0 p-0 font-mono text-xs leading-[20px]"
+                className="m-0 p-0 font-mono text-[11.5px] sm:text-xs leading-[20px]"
                 dangerouslySetInnerHTML={{ __html: highlightedHtml }}
               />
             </div>
@@ -449,19 +515,22 @@ export default function JavaCodeEditor({
       </div>
 
       {/* 3. Bottom Status Bar */}
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#161b22] border-t border-line/60 text-[10px] text-muted font-mono select-none">
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1 text-emerald-400">
+      <div className="flex items-center justify-between px-3 sm:px-3.5 py-1.5 bg-[#161b22] border-t border-line/60 text-[10px] text-muted font-mono select-none">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span className="flex items-center gap-1 text-emerald-400 shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span>Ready</span>
           </span>
-          <span>·</span>
-          <span>UTF-8</span>
-          <span>·</span>
-          <span>Spaces: 4</span>
+          <span className="hidden sm:inline">·</span>
+          <span className="hidden sm:inline">UTF-8</span>
+          <span className="hidden sm:inline">·</span>
+          <span className="hidden sm:inline">Spaces: 4</span>
+          <span className="inline sm:hidden truncate">
+            · {lineCount}L · {charCount}c
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <span>Ln {activeLine}, Col 1</span>
         </div>
       </div>

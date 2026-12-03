@@ -43,6 +43,7 @@ export function SmoothScrollProvider({ children }) {
           node.hasAttribute?.('data-lenis-prevent') ||
           node.closest?.('[data-lenis-prevent]') ||
           node.closest?.('[role="dialog"]') ||
+          node.closest?.('[role="alertdialog"]') ||
           node.closest?.('.overflow-y-auto') ||
           node.closest?.('.overflow-auto') ||
           node.closest?.('textarea')

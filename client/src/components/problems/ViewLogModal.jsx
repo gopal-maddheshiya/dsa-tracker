@@ -42,12 +42,23 @@ export default function ViewLogModal({
   const [error, setError] = useState(null);
   const triggerRef = useRef(null);
   const scrollContainerRef = useRef(null);
+  const wheelRemainderRef = useRef(0);
 
   const handleModalWheel = (e) => {
-    if (scrollContainerRef.current) {
-      if (!scrollContainerRef.current.contains(e.target)) {
-        scrollContainerRef.current.scrollTop += e.deltaY;
-      }
+    const container = scrollContainerRef.current;
+    if (container && !container.contains(e.target)) {
+      let deltaPx = e.deltaY || 0;
+      if (e.deltaMode === 1) deltaPx *= 20;
+      else if (e.deltaMode === 2) deltaPx *= container.clientHeight || 300;
+      if (!deltaPx) return;
+      wheelRemainderRef.current += deltaPx;
+      const step =
+        wheelRemainderRef.current > 0
+          ? Math.floor(wheelRemainderRef.current)
+          : Math.ceil(wheelRemainderRef.current);
+      if (step === 0) return;
+      wheelRemainderRef.current -= step;
+      container.scrollTop += step;
     }
   };
 
@@ -135,14 +146,14 @@ export default function ViewLogModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-[2px] animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-[2px] animate-in fade-in duration-150"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
       data-lenis-prevent
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] flex flex-col bg-surface border border-line rounded-2xl shadow-elevated overflow-hidden"
+        className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl sm:rounded-2xl shadow-elevated overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="view-log-modal-title"
@@ -150,7 +161,7 @@ export default function ViewLogModal({
         data-lenis-prevent
       >
         {/* Header */}
-        <div className="flex items-start justify-between px-5 py-4 border-b border-line bg-surface shrink-0 gap-3">
+        <div className="flex items-start justify-between px-4 sm:px-5 py-3 sm:py-4 border-b border-line bg-surface shrink-0 gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="text-[10px] font-mono text-accent uppercase tracking-wider font-semibold">
@@ -195,7 +206,7 @@ export default function ViewLogModal({
         <div
           ref={scrollContainerRef}
           data-lenis-prevent
-          className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4 overscroll-contain"
+          className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 overscroll-contain touch-pan-y"
         >
           {/* Attempts History Tab Selector */}
           {attempts.length > 0 && (

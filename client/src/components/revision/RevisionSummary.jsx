@@ -45,7 +45,7 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
   return (
     <div>
       {/* 1. Mobile Compact 3-Column Strip (< sm): Saves 380px vertical height */}
-      <div className="block sm:hidden p-3.5 rounded-2xl specular-card">
+      <div className="block sm:hidden p-3 rounded-2xl specular-card">
         <div className="grid grid-cols-3 divide-x divide-line/60 text-center">
           {/* Queue Depth */}
           <div className="px-1">
@@ -62,11 +62,11 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
 
           {/* Due Today */}
           <div className="px-1">
-            <span className="text-[10px] font-mono uppercase text-amber-400 tracking-wider block flex items-center justify-center gap-1">
-              {dueCount > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_6px_rgba(251,191,36,0.6)]" />}
+            <span className="text-[10px] font-mono uppercase text-amber-600 dark:text-amber-400 tracking-wider flex items-center justify-center gap-1">
+              {dueCount > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse shadow-[0_0_6px_rgba(251,191,36,0.6)]" />}
               Due Now
             </span>
-            <span className="text-xl font-bold font-mono tabular-nums text-amber-400 block my-0.5">
+            <span className="text-xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 block my-0.5">
               {dueCount}
             </span>
             <span className="text-[9.5px] text-muted block truncate">
@@ -121,8 +121,8 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
             <span className="text-xs font-medium text-text-secondary tracking-wide">Due today</span>
             <span
               className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded border ${dueCount > 0
-                  ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
-                  : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                  ? 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30'
+                  : 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
                 }`}
             >
               {dueCount > 0 ? 'Action needed' : 'All clear'}
@@ -131,7 +131,7 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
           <div className="my-2 text-2xl sm:text-3xl font-mono tabular-nums font-semibold tracking-tight text-text flex items-baseline gap-2">
             <span>{dueCount}</span>
             {dueCount > 0 && (
-              <span className="text-xs font-sans font-normal text-amber-400/90">
+              <span className="text-xs font-sans font-normal text-amber-700 dark:text-amber-400/90">
                 ready for review
               </span>
             )}

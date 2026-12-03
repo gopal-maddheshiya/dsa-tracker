@@ -257,7 +257,7 @@ export default function SettingsPage() {
             onClick={() => setTheme('dark')}
             className={`flex items-start gap-4 p-4 rounded-xl border text-left transition-all ${theme === 'dark'
                 ? 'border-accent bg-accent/5 ring-1 ring-accent/30'
-                : 'border-line bg-surface-2 hover:border-line-hover hover:bg-surface-hover'
+                : 'border-line bg-surface-2 hover:border-accent/40 hover:bg-surface-hover'
               }`}
           >
             <div className="w-10 h-10 rounded-lg bg-[#161618] border border-white/10 flex items-center justify-center text-amber-400 shrink-0">
@@ -284,7 +284,7 @@ export default function SettingsPage() {
             onClick={() => setTheme('light')}
             className={`flex items-start gap-4 p-4 rounded-xl border text-left transition-all ${theme === 'light'
                 ? 'border-accent bg-accent/5 ring-1 ring-accent/30'
-                : 'border-line bg-surface-2 hover:border-line-hover hover:bg-surface-hover'
+                : 'border-line bg-surface-2 hover:border-accent/40 hover:bg-surface-hover'
               }`}
           >
             <div className="w-10 h-10 rounded-lg bg-[#ffffff] border border-black/10 flex items-center justify-center text-amber-500 shrink-0">

@@ -288,7 +288,7 @@ export default function ProblemFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-[2px] animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-[2px] animate-in fade-in duration-150"
       data-lenis-prevent="true"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) onClose();
@@ -296,14 +296,14 @@ export default function ProblemFormModal({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-lg max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl shadow-elevated overflow-hidden"
+        className="w-full max-w-lg max-h-[94dvh] sm:max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl sm:rounded-2xl shadow-elevated overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="problem-modal-title"
         data-lenis-prevent="true"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-line bg-surface shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-line bg-surface shrink-0">
           <div>
             <h2 id="problem-modal-title" className="text-sm font-semibold text-text">
               {initialData ? 'Edit Problem' : title}
@@ -326,24 +326,26 @@ export default function ProblemFormModal({
         </div>
 
         {/* Form Body with Scroll */}
-        <form onSubmit={handleSubmit} noValidate data-lenis-prevent="true" className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+        <form onSubmit={handleSubmit} noValidate data-lenis-prevent="true" className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0">
           <FormAlert message={error} />
 
           {/* Reference Link (First for smart auto-fill when adding) */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
               <label className="block text-xs font-medium text-text-secondary">
                 Problem URL <span className="text-danger">*</span>
               </label>
               {!initialData && (
                 <span className="text-[10px] font-mono text-accent flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-accent animate-pulse" />
-                  Auto-fills real data from link
+                  <Sparkles className="w-3 h-3 text-accent animate-pulse shrink-0" />
+                  <span>
+                    Auto-fills<span className="hidden sm:inline"> real data</span> from URL
+                  </span>
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2">
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-0">
                 <input
                   id="problem-url-input"
                   name="url"
@@ -364,36 +366,38 @@ export default function ProblemFormModal({
                 type="button"
                 onClick={() => handleFetchMetadata(formData.link)}
                 disabled={fetchingMeta || !formData.link.trim()}
-                className="h-9 px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md text-xs font-medium bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+                className="h-9 px-2.5 sm:px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md text-xs font-medium bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
                 title="Auto-fetch problem title, difficulty, topics and platform"
               >
                 {fetchingMeta ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Fetching...</span>
+                    <span className="hidden sm:inline">Fetching...</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Fetch Details</span>
+                    <span>
+                      Fetch<span className="hidden sm:inline"> Details</span>
+                    </span>
                   </>
                 )}
               </button>
             </div>
             {metaSuccessMsg && (
-              <p className="text-[11px] font-mono text-emerald-400 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>{metaSuccessMsg}</span>
               </p>
             )}
             {metaErrorMsg && (
-              <p className="text-[11px] font-mono text-amber-400/90 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
+              <p className="text-[11px] font-mono text-amber-700 dark:text-amber-400/90 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
                 <span>ℹ</span>
                 <span>{metaErrorMsg}</span>
               </p>
             )}
             {fieldErrors.link && (
-              <p className="text-[11px] font-mono text-rose-400 mt-1 flex items-center gap-1">
+              <p className="text-[11px] font-mono text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
                 <span>⚠</span> {fieldErrors.link}
               </p>
             )}
@@ -424,7 +428,7 @@ export default function ProblemFormModal({
                 }`}
               />
               {fieldErrors.title && (
-                <p className="text-[11px] font-mono text-rose-400 mt-1 flex items-center gap-1">
+                <p className="text-[11px] font-mono text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
                   <span>⚠</span> {fieldErrors.title}
                 </p>
               )}
@@ -493,7 +497,7 @@ export default function ProblemFormModal({
               }`}
             />
             {fieldErrors.topics && (
-              <p className="text-[11px] font-mono text-rose-400 mt-1 flex items-center gap-1">
+              <p className="text-[11px] font-mono text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
                 <span>⚠</span> {fieldErrors.topics}
               </p>
             )}

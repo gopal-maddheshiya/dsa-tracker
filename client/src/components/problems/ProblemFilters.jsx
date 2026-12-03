@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, ChevronDown, Download, RotateCcw } from 'lucide-react';
+import { Search, X, ChevronDown, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
 
 /**
  * ProblemFilters
@@ -24,6 +24,10 @@ export default function ProblemFilters({
   onExportCsv,
 }) {
   const [searchInput, setSearchInput] = useState(search);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(() => Boolean(difficulty || topic));
+
+  const activeExtraFilterCount = (difficulty ? 1 : 0) + (topic ? 1 : 0);
+  const showMobileDropdowns = mobileFiltersOpen || activeExtraFilterCount > 0;
 
   // Synchronize internal input state if parent changes search
   useEffect(() => {
@@ -88,12 +92,12 @@ export default function ProblemFilters({
   ];
 
   return (
-    <div className="p-3.5 sm:p-4 rounded-2xl specular-card space-y-2.5 sm:space-y-3 min-w-0 max-w-full overflow-hidden">
+    <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl specular-card space-y-2 sm:space-y-3 min-w-0 max-w-full overflow-hidden">
       {/* 1. Search Bar & Dropdown Controls */}
       {/* Desktop view: Single comfortable row */}
       <div className="hidden sm:flex items-center gap-2.5">
         {/* Search input with generous padding and no text overlap */}
-        <div className="relative flex-1 min-w-[200px]">
+        <div className="relative flex-1 min-w-[180px]">
           <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
@@ -119,7 +123,7 @@ export default function ProblemFilters({
         </div>
 
         {/* Difficulty Dropdown */}
-        <div className="relative w-[152px] xl:w-[164px] shrink-0">
+        <div className="relative w-[162px] xl:w-[172px] shrink-0">
           <select
             value={difficulty}
             onChange={(e) => onDifficultyChange(e.target.value)}
@@ -177,94 +181,118 @@ export default function ProblemFilters({
         )}
       </div>
 
-      {/* Mobile view: Search on row 1, Dropdowns on row 2 */}
+      {/* Mobile view: Ultra-sleek 1-row toolbar + collapsible Difficulty/Topic drawer */}
       <div className="block sm:hidden space-y-2">
-        <div className="relative w-full">
-          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search problems by title, topic..."
-            className="w-full h-10 bg-surface-2 border border-line rounded-xl pl-9 pr-8 text-xs text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchInput('');
-                onSearchChange('');
-              }}
-              title="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-text rounded-md transition-all active:scale-90 cursor-pointer"
-              aria-label="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <div className="relative flex-1 min-w-0">
-            <select
-              value={difficulty}
-              onChange={(e) => onDifficultyChange(e.target.value)}
-              aria-label="Filter by difficulty"
-              className={`w-full h-10 pl-2.5 pr-7 bg-surface-2 text-xs font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer shadow-xs transition-colors ${
-                difficulty
-                  ? 'border-accent/60 text-accent font-semibold'
-                  : 'border-line text-text-secondary'
-              }`}
-            >
-              <option value="">Difficulty</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-            <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3.5 h-3.5" />
+            <Search className="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search title or topic..."
+              className="w-full h-9 bg-surface-2 border border-line rounded-lg pl-8 pr-7 text-xs text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  onSearchChange('');
+                }}
+                title="Clear search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-text rounded-md transition-all active:scale-90 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          <div className="relative flex-1 min-w-0">
-            <select
-              value={topic}
-              onChange={(e) => onTopicChange(e.target.value)}
-              aria-label="Filter by topic"
-              className={`w-full h-10 pl-2.5 pr-7 bg-surface-2 text-xs font-mono rounded-xl border focus:outline-none focus:border-accent appearance-none cursor-pointer truncate shadow-xs transition-colors ${
-                topic
-                  ? 'border-accent/60 text-accent font-semibold'
-                  : 'border-line text-text-secondary'
-              }`}
-            >
-              <option value="">Topic</option>
-              {availableTopics.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3.5 h-3.5" />
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            aria-expanded={showMobileDropdowns}
+            aria-label="Toggle difficulty and topic filters"
+            className={`h-9 px-2.5 inline-flex items-center gap-1.5 rounded-lg text-[11px] font-mono font-medium border transition-all active:scale-95 shrink-0 cursor-pointer ${
+              showMobileDropdowns || activeExtraFilterCount > 0
+                ? 'bg-accent/15 text-accent border-accent/40 font-semibold'
+                : 'bg-surface-2 text-text-secondary hover:text-text border-line'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+            <span>Filter</span>
+            {activeExtraFilterCount > 0 && (
+              <span className="px-1 py-0.5 bg-accent text-white rounded text-[10px] leading-none font-bold">
+                {activeExtraFilterCount}
+              </span>
+            )}
+          </button>
 
           {onExportCsv && (
             <button
               type="button"
               onClick={onExportCsv}
               disabled={filteredCount === 0}
-              className="h-10 px-3 inline-flex items-center gap-1.5 text-xs font-mono text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 shadow-xs shrink-0 disabled:opacity-45 cursor-pointer"
+              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-lg transition-all duration-150 active:scale-95 shadow-xs shrink-0 disabled:opacity-45 cursor-pointer"
               title="Export filtered problems to CSV"
+              aria-label="Export filtered problems to CSV"
             >
               <Download className="w-3.5 h-3.5 text-muted" />
-              <span>CSV</span>
             </button>
           )}
         </div>
+
+        {showMobileDropdowns && (
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+            <div className="relative min-w-0">
+              <select
+                value={difficulty}
+                onChange={(e) => onDifficultyChange(e.target.value)}
+                aria-label="Filter by difficulty"
+                className={`w-full h-8 pl-2.5 pr-7 bg-surface-2 text-[11px] font-mono rounded-lg border focus:outline-none focus:border-accent appearance-none cursor-pointer transition-colors ${
+                  difficulty
+                    ? 'border-accent/60 text-accent font-semibold'
+                    : 'border-line text-text-secondary'
+                }`}
+              >
+                <option value="">All Diffs</option>
+                <option value="easy">Easy</option>
+                <option value="medium">Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3 h-3" />
+            </div>
+
+            <div className="relative min-w-0">
+              <select
+                value={topic}
+                onChange={(e) => onTopicChange(e.target.value)}
+                aria-label="Filter by topic"
+                className={`w-full h-8 pl-2.5 pr-7 bg-surface-2 text-[11px] font-mono rounded-lg border focus:outline-none focus:border-accent appearance-none cursor-pointer truncate transition-colors ${
+                  topic
+                    ? 'border-accent/60 text-accent font-semibold'
+                    : 'border-line text-text-secondary'
+                }`}
+              >
+                <option value="">All Topics</option>
+                {availableTopics.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-muted w-3 h-3" />
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* 2. Quick Status Segmented Tabs (Wraps cleanly on narrow phones so no tab ever clips on the right) */}
+      {/* 2. Quick Status Segmented Tabs (Compact & wrapping cleanly on narrow phones so nothing ever clips) */}
       <div
         role="group"
         aria-label="Status filters"
-        className="pt-2.5 border-t border-line/50 flex flex-wrap items-center gap-1.5 sm:gap-2"
+        className="pt-2 sm:pt-2.5 border-t border-line/50 flex flex-wrap items-center gap-1 sm:gap-2"
       >
         {statusTabs.map((tab) => {
           const isSelected = tab.active;
@@ -273,7 +301,7 @@ export default function ProblemFilters({
               key={tab.id}
               type="button"
               onClick={() => onStatusChange(isSelected && tab.value !== '' ? '' : tab.value)}
-              className={`whitespace-nowrap shrink-0 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-xl text-[11px] sm:text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1.5 shadow-xs cursor-pointer ${
+              className={`whitespace-nowrap shrink-0 h-7 sm:h-9 px-2 sm:px-3.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1 sm:gap-1.5 shadow-xs cursor-pointer ${
                 isSelected
                   ? tab.activeColor || 'bg-accent text-white font-semibold'
                   : 'bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover border border-line'
@@ -281,7 +309,7 @@ export default function ProblemFilters({
             >
               <span>{tab.label}</span>
               <span
-                className={`text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded font-semibold tabular-nums ${
+                className={`text-[10px] sm:text-[11px] px-1 sm:px-1.5 py-0.5 rounded font-semibold tabular-nums leading-none ${
                   isSelected
                     ? 'bg-black/20 text-white'
                     : 'bg-surface text-text-secondary border border-line/70'

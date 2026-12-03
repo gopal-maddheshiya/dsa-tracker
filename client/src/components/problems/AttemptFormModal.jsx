@@ -73,23 +73,41 @@ export default function AttemptFormModal({
   const triggerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const dialogRef = useRef(null);
+  const wheelRemainderRef = useRef(0);
 
   useFocusTrap(dialogRef, isOpen);
 
-  // Wheel forwarding to guarantee smooth mouse wheel scrolling even when hovering on header/footer
+  const forwardWheelToModalBody = (e) => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    let deltaPx = e.deltaY || 0;
+    if (e.deltaMode === 1) deltaPx *= 20;
+    else if (e.deltaMode === 2) deltaPx *= container.clientHeight || 300;
+    if (!deltaPx) return;
+    wheelRemainderRef.current += deltaPx;
+    const step =
+      wheelRemainderRef.current > 0
+        ? Math.floor(wheelRemainderRef.current)
+        : Math.ceil(wheelRemainderRef.current);
+    if (step === 0) return;
+    wheelRemainderRef.current -= step;
+    container.scrollTop += step;
+  };
+
+  // Wheel forwarding to guarantee smooth wheel & trackpad scrolling when hovering header/footer
   const handleModalWheel = (e) => {
-    if (scrollContainerRef.current) {
-      if (!scrollContainerRef.current.contains(e.target)) {
-        scrollContainerRef.current.scrollTop += e.deltaY;
-      }
+    if (scrollContainerRef.current && !scrollContainerRef.current.contains(e.target)) {
+      forwardWheelToModalBody(e);
     }
   };
 
   const handleNotesWheel = (e) => {
     const el = e.currentTarget;
-    const isScrollable = el.scrollHeight > el.clientHeight + 4;
-    if (!isScrollable && scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop += e.deltaY;
+    const isScrollable = el.scrollHeight > el.clientHeight + 2;
+    const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 && e.deltaY > 0;
+    if (!isScrollable || atTop || atBottom) {
+      forwardWheelToModalBody(e);
     }
   };
 
@@ -194,38 +212,41 @@ export default function AttemptFormModal({
     {
       value: 'solved',
       label: 'Solved',
+      shortLabel: 'Solved',
       desc: 'Solved cleanly without blockers',
       icon: CheckCircle2,
       activeCard:
-        'border-emerald-500/70 bg-emerald-500/10 text-emerald-400 ring-1 ring-emerald-500/30 shadow-[0_0_18px_-4px_rgba(16,185,129,0.22)]',
-      dotClass: 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]',
-      iconClass: 'text-emerald-400',
+        'border-emerald-500/70 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/30 shadow-[0_0_18px_-4px_rgba(16,185,129,0.22)]',
+      dotClass: 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)]',
+      iconClass: 'text-emerald-600 dark:text-emerald-400',
     },
     {
       value: 'revisit_needed',
       label: 'Revisit Needed',
+      shortLabel: 'Revisit',
       desc: 'Completed with hints or hesitation',
       icon: RotateCw,
       activeCard:
-        'border-amber-500/70 bg-amber-500/10 text-amber-400 ring-1 ring-amber-500/30 shadow-[0_0_18px_-4px_rgba(245,158,11,0.22)]',
-      dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]',
-      iconClass: 'text-amber-400',
+        'border-amber-500/70 bg-amber-500/10 text-amber-700 dark:text-amber-400 ring-1 ring-amber-500/30 shadow-[0_0_18px_-4px_rgba(245,158,11,0.22)]',
+      dotClass: 'bg-amber-500 dark:bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.7)]',
+      iconClass: 'text-amber-600 dark:text-amber-400',
     },
     {
       value: 'struggled',
       label: 'Struggled',
+      shortLabel: 'Struggled',
       desc: 'Stuck or needed complete solution',
       icon: AlertCircle,
       activeCard:
-        'border-rose-500/70 bg-rose-500/10 text-rose-400 ring-1 ring-rose-500/30 shadow-[0_0_18px_-4px_rgba(244,63,94,0.22)]',
-      dotClass: 'bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.7)]',
-      iconClass: 'text-rose-400',
+        'border-rose-500/70 bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-1 ring-rose-500/30 shadow-[0_0_18px_-4px_rgba(244,63,94,0.22)]',
+      dotClass: 'bg-rose-500 dark:bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.7)]',
+      iconClass: 'text-rose-600 dark:text-rose-400',
     },
   ];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) onClose();
       }}
@@ -233,7 +254,7 @@ export default function AttemptFormModal({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-3xl max-h-[92vh] sm:max-h-[88vh] flex flex-col bg-surface border border-line/80 rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden animate-in zoom-in-95 duration-150"
+        className="w-full max-w-3xl max-h-[94dvh] sm:max-h-[88vh] flex flex-col bg-surface border border-line/80 rounded-xl sm:rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden animate-in zoom-in-95 duration-150"
         role="dialog"
         aria-modal="true"
         aria-labelledby="attempt-modal-title"
@@ -241,7 +262,7 @@ export default function AttemptFormModal({
         data-lenis-prevent
       >
         {/* 1. Header (Sticky Top) */}
-        <div className="flex items-start justify-between px-5 sm:px-6 py-4 border-b border-line/80 bg-surface/95 backdrop-blur-xs shrink-0 gap-4">
+        <div className="flex items-start justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-line/80 bg-surface/95 backdrop-blur-xs shrink-0 gap-3 sm:gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-1">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold tracking-wider uppercase bg-accent/10 text-accent border border-accent/25">
@@ -278,21 +299,21 @@ export default function AttemptFormModal({
           <div
             ref={scrollContainerRef}
             data-lenis-prevent
-            className="p-5 sm:p-6 space-y-5 overflow-y-auto min-h-0 flex-1 overscroll-contain"
+            className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto min-h-0 flex-1 overscroll-contain touch-pan-y"
           >
             <FormAlert message={error} />
 
             {/* Section 1: Practice Outcome */}
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
                 <label className="block text-xs font-semibold text-text uppercase tracking-wider font-mono">
                   Practice Outcome <span className="text-danger">*</span>
                 </label>
-                <span className="text-[11px] font-mono text-muted">
+                <span className="text-[11px] font-mono text-muted hidden sm:inline">
                   Sets spaced-repetition cadence
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
                 {statusOptions.map((opt) => {
                   const Icon = opt.icon;
                   const isSelected = formData.status === opt.value;
@@ -301,28 +322,29 @@ export default function AttemptFormModal({
                       key={opt.value}
                       type="button"
                       onClick={() => setFormData({ ...formData, status: opt.value })}
-                      className={`relative flex flex-col items-start p-3 sm:p-3.5 rounded-xl border text-left transition-all duration-150 active:scale-[0.98] ${
+                      className={`relative flex flex-col items-center sm:items-start p-2.5 sm:p-3.5 rounded-xl border text-center sm:text-left transition-all duration-150 active:scale-[0.98] ${
                         isSelected
                           ? opt.activeCard
                           : 'border-line/70 bg-surface-2/40 hover:bg-surface-2 hover:border-line text-text-secondary hover:text-text shadow-xs'
                       }`}
                     >
-                      <div className="flex items-center justify-between w-full">
-                        <div className="flex items-center gap-2 font-semibold text-xs text-text">
+                      <div className="flex items-center justify-center sm:justify-between w-full gap-1.5">
+                        <div className="flex items-center gap-1.5 sm:gap-2 font-semibold text-[11px] sm:text-xs text-text min-w-0">
                           <Icon
-                            className={`w-4 h-4 shrink-0 ${
+                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
                               isSelected ? opt.iconClass : 'text-muted'
                             }`}
                           />
-                          <span className={isSelected ? 'text-text font-bold' : ''}>
-                            {opt.label}
+                          <span className={`truncate ${isSelected ? 'text-text font-bold' : ''}`}>
+                            <span className="sm:hidden">{opt.shortLabel}</span>
+                            <span className="hidden sm:inline">{opt.label}</span>
                           </span>
                         </div>
                         {isSelected && (
-                          <span className={`w-2 h-2 rounded-full ${opt.dotClass}`} />
+                          <span className={`hidden sm:inline-block w-2 h-2 rounded-full shrink-0 ${opt.dotClass}`} />
                         )}
                       </div>
-                      <span className="text-[10px] text-muted mt-1.5 leading-relaxed font-sans">
+                      <span className="hidden sm:block text-[10px] text-muted mt-1.5 leading-relaxed font-sans">
                         {opt.desc}
                       </span>
                     </button>
@@ -332,7 +354,7 @@ export default function AttemptFormModal({
             </div>
 
             {/* Section 2: Attempt Date & Time Spent */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
               <div>
                 <label className="block text-xs font-semibold text-text uppercase tracking-wider font-mono mb-1.5">
                   Attempt Date
@@ -344,9 +366,9 @@ export default function AttemptFormModal({
                     onChange={(e) =>
                       setFormData({ ...formData, attemptDate: e.target.value })
                     }
-                    className="w-full h-10 pl-9 pr-3.5 bg-surface-2/50 text-text text-xs rounded-xl border border-line/80 focus:outline-none focus:border-accent focus:bg-surface-2 focus:ring-1 focus:ring-accent transition-all font-mono"
+                    className="w-full h-9 sm:h-10 pl-9 pr-3.5 bg-surface-2/50 text-text text-xs rounded-xl border border-line/80 focus:outline-none focus:border-accent focus:bg-surface-2 focus:ring-1 focus:ring-accent transition-all font-mono"
                   />
-                  <Calendar className="w-4 h-4 text-muted absolute left-3 top-3 pointer-events-none" />
+                  <Calendar className="w-4 h-4 text-muted absolute left-3 top-2.5 sm:top-3 pointer-events-none" />
                 </div>
                 <p className="text-[10px] text-muted mt-1 font-sans">
                   Backfill date if logging an earlier practice session.
@@ -354,7 +376,7 @@ export default function AttemptFormModal({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                   <label className="block text-xs font-semibold text-text uppercase tracking-wider font-mono">
                     Time Spent (mins)
                   </label>
@@ -390,9 +412,9 @@ export default function AttemptFormModal({
                     onChange={(e) =>
                       setFormData({ ...formData, timeTakenMinutes: e.target.value })
                     }
-                    className="w-full h-10 pl-9 pr-3.5 bg-surface-2/50 text-text text-xs rounded-xl border border-line/80 focus:outline-none focus:border-accent focus:bg-surface-2 focus:ring-1 focus:ring-accent transition-all font-mono placeholder:text-muted/50"
+                    className="w-full h-9 sm:h-10 pl-9 pr-3.5 bg-surface-2/50 text-text text-xs rounded-xl border border-line/80 focus:outline-none focus:border-accent focus:bg-surface-2 focus:ring-1 focus:ring-accent transition-all font-mono placeholder:text-muted/50"
                   />
-                  <Clock className="w-4 h-4 text-muted absolute left-3 top-3 pointer-events-none" />
+                  <Clock className="w-4 h-4 text-muted absolute left-3 top-2.5 sm:top-3 pointer-events-none" />
                 </div>
                 <p className="text-[10px] text-muted mt-1 font-sans">
                   Tracks speed improvements across subsequent revisions.
@@ -402,16 +424,16 @@ export default function AttemptFormModal({
 
             {/* Section 3: Java Solution Code & Approach */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1 rounded-md bg-accent/10 border border-accent/25 text-accent">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="p-1 rounded-md bg-accent/10 border border-accent/25 text-accent shrink-0">
                     <Code2 className="w-3.5 h-3.5" />
                   </div>
-                  <label className="text-xs font-semibold text-text uppercase tracking-wider font-mono">
+                  <label className="text-xs font-semibold text-text uppercase tracking-wider font-mono truncate">
                     Java Solution Code & Approach
                   </label>
                 </div>
-                <span className="text-[10px] font-mono text-muted/80 hidden sm:inline">
+                <span className="text-[10px] font-mono text-muted/80 hidden sm:inline shrink-0">
                   Optional · Live syntax highlighted
                 </span>
               </div>
@@ -421,7 +443,7 @@ export default function AttemptFormModal({
                 approach={formData.approach}
                 onApproachChange={(approach) => setFormData({ ...formData, approach })}
                 allowApproachSelection={true}
-                minHeight="170px"
+                minHeight="160px"
                 maxHeight="260px"
                 problemTitle={problemTitle}
               />
@@ -429,16 +451,16 @@ export default function AttemptFormModal({
 
             {/* Section 4: Practice Notes & Key Takeaways */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="p-1 rounded-md bg-surface-2 border border-line text-muted">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="p-1 rounded-md bg-surface-2 border border-line text-muted shrink-0">
                     <FileText className="w-3.5 h-3.5" />
                   </div>
-                  <label className="text-xs font-semibold text-text uppercase tracking-wider font-mono">
+                  <label className="text-xs font-semibold text-text uppercase tracking-wider font-mono truncate">
                     Practice Notes & Key Takeaways
                   </label>
                 </div>
-                <span className="text-[10px] font-mono text-muted/70">
+                <span className="text-[10px] font-mono text-muted/70 shrink-0">
                   {(formData.notes || '').length} chars
                 </span>
               </div>
@@ -448,13 +470,13 @@ export default function AttemptFormModal({
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 onWheel={handleNotesWheel}
                 placeholder="What approach did you take? What tripped you up? Edge cases or complexity notes to remember next time..."
-                className="w-full p-3.5 bg-surface-2/50 text-text text-xs rounded-xl border border-line/80 focus:outline-none focus:border-accent focus:bg-surface-2 focus:ring-1 focus:ring-accent transition-all resize-none placeholder:text-muted/50 leading-relaxed font-sans"
+                className="w-full p-3 sm:p-3.5 bg-surface-2/50 text-text text-xs rounded-xl border border-line/80 focus:outline-none focus:border-accent focus:bg-surface-2 focus:ring-1 focus:ring-accent transition-all resize-none placeholder:text-muted/50 leading-relaxed font-sans"
               />
             </div>
           </div>
 
           {/* 3. Action Footer (Sticky Bottom, Guaranteed Always Visible) */}
-          <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-t border-line/80 bg-surface/95 backdrop-blur-md shrink-0">
+          <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-3.5 border-t border-line/80 bg-surface/95 backdrop-blur-md shrink-0 gap-2">
             <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-mono text-muted">
               <kbd className="px-1.5 py-0.5 rounded bg-surface-2 border border-line text-[10px] text-text-secondary font-mono">
                 Ctrl
@@ -466,19 +488,19 @@ export default function AttemptFormModal({
               <span className="text-muted/70">to submit</span>
             </div>
 
-            <div className="flex items-center gap-2.5 ml-auto">
+            <div className="flex items-center gap-2.5 w-full sm:w-auto sm:ml-auto">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={loading}
-                className="h-9 px-4 text-xs font-medium text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 disabled:opacity-50"
+                className="flex-1 sm:flex-initial h-9 px-4 text-xs font-medium text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="h-9 inline-flex items-center justify-center gap-2 px-5 text-xs font-semibold bg-gradient-to-r from-accent to-accent-hover hover:brightness-110 active:scale-[0.98] text-white rounded-xl transition-all duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] disabled:opacity-60"
+                className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-2 px-5 text-xs font-semibold bg-gradient-to-r from-accent to-accent-hover hover:brightness-110 active:scale-[0.98] text-white rounded-xl transition-all duration-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] disabled:opacity-60"
               >
                 {loading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

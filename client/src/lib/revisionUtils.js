@@ -47,7 +47,7 @@ export function getRevisionTimingState(daysSinceLastAttempt = 0, intervalDays = 
     return {
       state: 'overdue',
       label: 'Overdue for revision',
-      badgeClass: 'text-rose-400 bg-rose-500/10 border-rose-500/20',
+      badgeClass: 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/25',
     };
   }
 
@@ -55,7 +55,7 @@ export function getRevisionTimingState(daysSinceLastAttempt = 0, intervalDays = 
     return {
       state: 'due',
       label: 'Due for revision',
-      badgeClass: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+      badgeClass: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/25',
     };
   }
 
@@ -123,10 +123,10 @@ export function getPriorityTier(score) {
     return { label: 'Standard', badgeClass: 'text-muted bg-surface-2 border-line' };
   }
   if (score >= 4.0) {
-    return { label: 'High priority', badgeClass: 'text-rose-400 bg-rose-500/10 border-rose-500/20' };
+    return { label: 'High priority', badgeClass: 'text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/25' };
   }
   if (score >= 2.0) {
-    return { label: 'Moderate', badgeClass: 'text-amber-400 bg-amber-500/10 border-amber-500/20' };
+    return { label: 'Moderate', badgeClass: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/25' };
   }
   return { label: 'Standard', badgeClass: 'text-text-secondary bg-surface-2 border-line' };
 }

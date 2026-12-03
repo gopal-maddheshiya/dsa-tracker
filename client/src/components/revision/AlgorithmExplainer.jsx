@@ -9,14 +9,14 @@ export default function AlgorithmExplainer() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="rounded-xl bg-surface border border-line shadow-xs overflow-hidden transition-colors">
+    <div className="rounded-xl sm:rounded-2xl specular-card overflow-hidden transition-colors">
       {/* Header Toggle */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-controls="algorithm-explainer-content"
-        className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-surface-hover/50 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+        className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between text-left hover:bg-surface-hover/50 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
       >
         <div className="flex items-center gap-2.5">
           <Code2 className="w-4 h-4 text-accent shrink-0" />
@@ -72,7 +72,7 @@ export default function AlgorithmExplainer() {
               <tbody className="divide-y divide-line-subtle text-text-secondary">
                 <tr>
                   <td className="py-2.5 pr-4">
-                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-rose-400 bg-rose-500/10 border border-rose-500/20">
+                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-rose-700 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20">
                       Struggled
                     </span>
                   </td>
@@ -82,7 +82,7 @@ export default function AlgorithmExplainer() {
                 </tr>
                 <tr>
                   <td className="py-2.5 pr-4">
-                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-amber-400 bg-amber-500/10 border border-amber-500/20">
+                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
                       Revisit needed
                     </span>
                   </td>
@@ -92,7 +92,7 @@ export default function AlgorithmExplainer() {
                 </tr>
                 <tr>
                   <td className="py-2.5 pr-4">
-                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
+                    <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
                       Solved
                     </span>
                   </td>
@@ -108,7 +108,7 @@ export default function AlgorithmExplainer() {
           <div className="block sm:hidden space-y-2">
             <div className="p-2.5 rounded-lg bg-surface-2 border border-line flex items-center justify-between text-xs font-mono">
               <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-rose-400 bg-rose-500/10 border border-rose-500/20">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-rose-700 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20">
                   Struggled
                 </span>
                 <span className="text-text font-medium">2d interval</span>
@@ -118,7 +118,7 @@ export default function AlgorithmExplainer() {
 
             <div className="p-2.5 rounded-lg bg-surface-2 border border-line flex items-center justify-between text-xs font-mono">
               <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-amber-400 bg-amber-500/10 border border-amber-500/20">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
                   Revisit
                 </span>
                 <span className="text-text font-medium">5d interval</span>
@@ -128,7 +128,7 @@ export default function AlgorithmExplainer() {
 
             <div className="p-2.5 rounded-lg bg-surface-2 border border-line flex items-center justify-between text-xs font-mono">
               <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
                   Solved
                 </span>
                 <span className="text-text font-medium">14d interval</span>

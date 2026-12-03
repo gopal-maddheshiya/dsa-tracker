@@ -105,6 +105,24 @@ public class Solution {
   });
   console.log('✓ Approach metadata options (optimal, better, brute_force, other) verified');
 
+  const editorContent = fs.readFileSync(editorPath, 'utf8');
+  assert.ok(
+    editorContent.includes('scrollEnclosingContainer') && editorContent.includes('canScrollVertically'),
+    'JavaCodeEditor must support native scroll chaining and wheel forwarding when content fits or reaches bounds'
+  );
+  assert.ok(
+    editorContent.includes('touch-pan-y'),
+    'JavaCodeEditor must allow vertical touch scrolling on mobile when content fits'
+  );
+  assert.ok(
+    editorContent.includes('flex-wrap items-center'),
+    'JavaCodeEditor approach bar must wrap cleanly on narrow phone screens'
+  );
+  assert.ok(
+    !editorContent.includes('window.confirm') && editorContent.includes('pendingConfirm'),
+    'JavaCodeEditor must use inline two-tap confirmation instead of blocking window.confirm dialogs'
+  );
+
   // 3. Test AttemptFormModal Integration
   const modalContent = fs.readFileSync(modalPath, 'utf8');
   assert.ok(

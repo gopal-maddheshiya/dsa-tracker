@@ -59,6 +59,18 @@ assert(
   cardContent.includes('border-l-rose-500/80'),
   'Overdue problem cards must have distinct semantic border'
 );
-console.log('✓ RevisionCard rank and semantic border refinements verified');
+assert(
+  !revisionContent.includes('⚡') && !revisionContent.includes('⚠️'),
+  'RevisionPage must not contain raw lightning or warning Unicode emojis'
+);
+assert(
+  !cardContent.includes('border-line-hover'),
+  'RevisionCard must not contain undefined border-line-hover utility'
+);
+assert(
+  revisionContent.includes('onEditAttempt={(problem, att) =>'),
+  'RevisionPage must forward (problem, att) signature cleanly from ViewLogModal'
+);
+console.log('✓ RevisionCard rank, semantic borders, emoji removal, and Edit Log handoff verified');
 
 console.log('--- All Revision Layout Tests Passed Successfully ---');
