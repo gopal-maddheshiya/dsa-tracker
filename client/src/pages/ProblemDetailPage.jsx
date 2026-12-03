@@ -402,7 +402,7 @@ export default function ProblemDetailPage() {
             <button
               type="button"
               onClick={() => setIsDeleteOpen(true)}
-              className="h-9 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-danger hover:bg-danger/10 border border-line hover:border-danger/30 rounded-lg transition-all duration-150 active:scale-95 shadow-xs"
+              className="h-9 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary bg-surface-2 hover:text-danger hover:bg-danger/10 border border-line hover:border-danger/30 rounded-lg transition-all duration-150 active:scale-95 shadow-xs"
               title="Delete problem"
               aria-label="Delete problem"
             >
@@ -630,7 +630,7 @@ export default function ProblemDetailPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteAttemptRequest(attempt.id || attempt._id)}
-                            className="h-7 w-7 inline-flex items-center justify-center text-muted hover:text-danger hover:bg-danger/10 border border-line hover:border-danger/30 rounded transition-all active:scale-95"
+                            className="h-7 w-7 inline-flex items-center justify-center text-text-secondary bg-surface-2 hover:text-danger hover:bg-danger/10 border border-line hover:border-danger/30 rounded transition-all active:scale-95"
                             title="Delete this practice log"
                             aria-label="Delete this practice log"
                           >

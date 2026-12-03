@@ -24,6 +24,7 @@ import {
 } from './ProblemBadges';
 import problemsApi from '../../api/problems.api';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { animateDialogEntrance } from '../../lib/motion.js';
 
 /**
  * ViewLogModal
@@ -70,7 +71,9 @@ export default function ViewLogModal({
     if (isOpen) {
       const originalOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
+      const cancelAnim = animateDialogEntrance(dialogRef.current);
       return () => {
+        cancelAnim();
         document.body.style.overflow = originalOverflow;
       };
     }

@@ -29,7 +29,16 @@ assert(
   spotlightContent.includes('as: Component =') && spotlightContent.includes('contentClassName ='),
   'SpotlightCard must support polymorphic semantic root elements and contentClassName'
 );
-console.log('✓ SpotlightCard flex propagation and polymorphic element contract verified');
+assert(
+  !spotlightContent.includes('onPointerMove') && !spotlightContent.includes('radial-gradient'),
+  'SpotlightCard must not render cursor-following radial color overlays'
+);
+const smoothScrollContent = fs.readFileSync(path.join(srcDir, 'components/common/SmoothScrollProvider.jsx'), 'utf8');
+assert(
+  smoothScrollContent.includes('ScrollTrigger.update') && smoothScrollContent.includes('lenis.stop()'),
+  'SmoothScrollProvider must sync ScrollTrigger updates and pause Lenis when body scroll is locked'
+);
+console.log('✓ SpotlightCard flex propagation, clean surface, and Lenis+GSAP sync verified');
 
 // 2. DailyFocusCard radial goal ring & Priority #1 launcher (including full-width mobile CTAs)
 assert(
@@ -181,5 +190,25 @@ assert(
   'index.css must declare WCAG scroll-padding offsets and side-by-side phone Difficulty container query'
 );
 console.log('✓ AppLayout navigation, sidebar, and scroll clearance contracts verified');
+
+// 11. Light Mode surface/border contrast, complete -rgb CSS variables, and clear Theme Toggle button
+const tailwindContent = fs.readFileSync(path.resolve(srcDir, '../tailwind.config.js'), 'utf8');
+const rgbTokenMatches = [...tailwindContent.matchAll(/withOpacity\(['"](--[a-z0-9-]+)['"]\)/g)];
+for (const m of rgbTokenMatches) {
+  const rgbVar = `${m[1]}-rgb:`;
+  const occurrences = cssContent.split(rgbVar).length - 1;
+  assert(
+    occurrences >= 2,
+    `Missing CSS variable ${rgbVar} in index.css dark and/or light theme blocks (found ${occurrences})`
+  );
+}
+assert(
+  layoutContent.includes("aria-pressed={theme === 'light'}") &&
+    layoutContent.includes('bg-surface-2 border border-line') &&
+    cssContent.includes('--surface-hover: #e4e7ee;') &&
+    cssContent.includes('--line: #d8dce4;'),
+  'Theme toggle button and Light Mode tokens must maintain high-contrast secondary surfaces and borders'
+);
+console.log('✓ Theme toggle button, Light Mode tokens, and all -rgb CSS variables verified');
 
 console.log('--- All Option A Signature Cockpit Tests Passed Successfully ---');

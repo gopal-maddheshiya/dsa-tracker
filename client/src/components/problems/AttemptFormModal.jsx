@@ -13,6 +13,7 @@ import {
 import FormAlert from '../common/FormAlert';
 import JavaCodeEditor from '../common/JavaCodeEditor';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { animateDialogEntrance } from '../../lib/motion.js';
 
 /**
  * AttemptFormModal
@@ -114,6 +115,7 @@ export default function AttemptFormModal({
     if (isOpen) {
       setFormData(getInitialState());
       setError(null);
+      return animateDialogEntrance(dialogRef.current);
     }
   }, [isOpen, initialData]);
 
@@ -314,18 +316,16 @@ export default function AttemptFormModal({
                       key={opt.value}
                       type="button"
                       onClick={() => setFormData({ ...formData, status: opt.value })}
-                      className={`relative flex flex-col items-center sm:items-start p-2.5 sm:p-3.5 rounded-xl border text-center sm:text-left transition-all duration-150 active:scale-[0.98] ${
-                        isSelected
-                          ? opt.activeCard
-                          : 'border-line/70 bg-surface-2/40 hover:bg-surface-2 hover:border-line text-text-secondary hover:text-text shadow-xs'
-                      }`}
+                      className={`relative flex flex-col items-center sm:items-start p-2.5 sm:p-3.5 rounded-xl border text-center sm:text-left transition-all duration-150 active:scale-[0.98] ${isSelected
+                        ? opt.activeCard
+                        : 'border-line/70 bg-surface-2/40 hover:bg-surface-2 hover:border-line text-text-secondary hover:text-text shadow-xs'
+                        }`}
                     >
                       <div className="flex items-center justify-center sm:justify-between w-full gap-1.5">
                         <div className="flex items-center gap-1.5 sm:gap-2 font-semibold text-[11px] sm:text-xs text-text min-w-0">
                           <Icon
-                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                              isSelected ? opt.iconClass : 'text-muted'
-                            }`}
+                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isSelected ? opt.iconClass : 'text-muted'
+                              }`}
                           />
                           <span className={`truncate ${isSelected ? 'text-text font-bold' : ''}`}>
                             <span className="sm:hidden">{opt.shortLabel}</span>
@@ -383,11 +383,10 @@ export default function AttemptFormModal({
                           onClick={() =>
                             setFormData({ ...formData, timeTakenMinutes: mins.toString() })
                           }
-                          className={`px-2 py-0.5 text-[10px] font-mono rounded-md border transition-all active:scale-95 ${
-                            isSelected
-                              ? 'bg-accent text-white border-accent font-semibold'
-                              : 'bg-surface-2/60 text-muted hover:text-text hover:bg-surface-hover border-line/70'
-                          }`}
+                          className={`px-2 py-0.5 text-[10px] font-mono rounded-md border transition-all active:scale-95 ${isSelected
+                            ? 'bg-accent text-white border-accent font-semibold'
+                            : 'bg-surface-2/60 text-muted hover:text-text hover:bg-surface-hover border-line/70'
+                            }`}
                         >
                           {mins}m
                         </button>

@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useNotifications } from '../context/NotificationContext';
 import problemsApi from '../api/problems.api';
+import { animateStaggerReveal } from '../lib/motion.js';
 
 export default function SettingsPage() {
   const { user, updateProfile, logout } = useAuth();
@@ -53,6 +54,15 @@ export default function SettingsPage() {
   const algoTimerRef = useRef(null);
   const passwordTimerRef = useRef(null);
   const exportTimerRef = useRef(null);
+  const settingsRef = useRef(null);
+
+  useEffect(() => {
+    return animateStaggerReveal(settingsRef.current, '[data-gsap-section]', {
+      y: 12,
+      duration: 0.3,
+      stagger: 0.045,
+    });
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -263,7 +273,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-4xl mx-auto pb-16">
+    <div ref={settingsRef} className="space-y-8 max-w-4xl mx-auto pb-16">
       {/* Header */}
       <div>
         <div className="flex items-center gap-2.5 text-xs font-semibold text-accent uppercase tracking-wider mb-1.5">
@@ -279,7 +289,7 @@ export default function SettingsPage() {
       </div>
 
       {/* SECTION 1: APPEARANCE & THEME */}
-      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
+      <section data-gsap-section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
             <Sparkles className="w-4 h-4" />
@@ -350,7 +360,7 @@ export default function SettingsPage() {
       </section>
 
       {/* SECTION 2: SPACED REPETITION & PRACTICE GOALS */}
-      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
+      <section data-gsap-section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
             <Brain className="w-4 h-4" />
@@ -414,17 +424,17 @@ export default function SettingsPage() {
                 {
                   id: 'balanced',
                   title: 'Balanced Cadence',
-                  desc: 'Standard intervals: 1d, 3d, 7d, 14d, 30d. Ideal for steady long-term memory.',
+                  desc: 'Standard intervals: Struggled 2d · Revisit 5d · Solved 14d. Ideal for steady long-term recall.',
                 },
                 {
                   id: 'aggressive',
                   title: 'Interview Sprint',
-                  desc: 'Accelerated intervals: 1d, 2d, 4d, 7d, 14d. High intensity for upcoming rounds.',
+                  desc: 'Accelerated intervals: Struggled 1d · Revisit 3d · Solved 7d. High intensity for upcoming rounds.',
                 },
                 {
                   id: 'relaxed',
                   title: 'Relaxed Recall',
-                  desc: 'Gentle intervals: 2d, 5d, 10d, 21d, 45d. Low pressure for casual practice.',
+                  desc: 'Gentle intervals: Struggled 3d · Revisit 7d · Solved 21d. Low pressure for casual practice.',
                 },
               ].map((p) => (
                 <button
@@ -476,7 +486,7 @@ export default function SettingsPage() {
       </section>
 
       {/* SECTION: DEVICE & PHONE PUSH NOTIFICATIONS */}
-      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
+      <section data-gsap-section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
             <Smartphone className="w-4 h-4" />
@@ -562,7 +572,7 @@ export default function SettingsPage() {
       </section>
 
       {/* SECTION 3: SECURITY & PASSWORD */}
-      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
+      <section data-gsap-section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
             <Shield className="w-4 h-4" />
@@ -680,7 +690,7 @@ export default function SettingsPage() {
             <button
               type="submit"
               disabled={passwordSaving || (hasExistingPassword && !currentPassword) || !newPassword}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface-2 border border-line text-text hover:border-accent hover:text-accent font-semibold text-xs active:scale-95 transition-all shadow-xs disabled:opacity-40"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface-2 border border-line text-text hover:border-accent hover:text-accent hover:bg-surface-hover font-semibold text-xs active:scale-95 transition-all shadow-xs disabled:opacity-55 disabled:cursor-not-allowed"
             >
               {passwordSaving ? (
                 <>
@@ -699,7 +709,7 @@ export default function SettingsPage() {
       </section>
 
       {/* SECTION 4: DATA EXPORT & BACKUPS */}
-      <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
+      <section data-gsap-section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex items-center gap-3 mb-5">
           <div className="w-9 h-9 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
             <Database className="w-4 h-4" />
@@ -795,7 +805,7 @@ export default function SettingsPage() {
       </section>
 
       {/* SECTION 5: ACCOUNT SESSION / SIGN OUT */}
-      <section className="bg-surface border border-rose-500/20 rounded-2xl p-5 sm:p-6 shadow-xs">
+      <section data-gsap-section className="bg-surface border border-rose-500/20 rounded-2xl p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-text">Session Management</h2>

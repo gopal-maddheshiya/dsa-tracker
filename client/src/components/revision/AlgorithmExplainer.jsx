@@ -1,5 +1,12 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Code2, Info } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+
+const PRESET_INTERVALS = {
+  balanced: { struggled: 2, revisit: 5, solved: 14, label: 'Balanced Cadence' },
+  aggressive: { struggled: 1, revisit: 3, solved: 7, label: 'Interview Sprint' },
+  relaxed: { struggled: 3, revisit: 7, solved: 21, label: 'Relaxed Recall' },
+};
 
 /**
  * AlgorithmExplainer: Transparent technical disclosure detailing the Leitner
@@ -7,6 +14,8 @@ import { ChevronDown, ChevronUp, Code2, Info } from 'lucide-react';
  */
 export default function AlgorithmExplainer() {
   const [isOpen, setIsOpen] = useState(false);
+  const { user } = useAuth();
+  const preset = PRESET_INTERVALS[user?.reviewPreset] || PRESET_INTERVALS.balanced;
 
   return (
     <div className="rounded-xl sm:rounded-2xl specular-card overflow-hidden transition-colors">
@@ -24,7 +33,7 @@ export default function AlgorithmExplainer() {
             How priority works
           </span>
           <span className="text-[10px] font-mono text-muted bg-surface-2 px-1.5 py-0.5 rounded border border-line hidden sm:inline-block">
-            Deterministic Leitner Model
+            {preset.label}
           </span>
         </div>
 
@@ -76,7 +85,7 @@ export default function AlgorithmExplainer() {
                       Struggled
                     </span>
                   </td>
-                  <td className="py-2.5 pr-4 text-text font-medium">2 days</td>
+                  <td className="py-2.5 pr-4 text-text font-medium">{preset.struggled} {preset.struggled === 1 ? 'day' : 'days'}</td>
                   <td className="py-2.5 pr-4 text-text">+2.0</td>
                   <td className="py-2.5 text-muted">Rapid recovery & reinforcement</td>
                 </tr>
@@ -86,7 +95,7 @@ export default function AlgorithmExplainer() {
                       Revisit needed
                     </span>
                   </td>
-                  <td className="py-2.5 pr-4 text-text font-medium">5 days</td>
+                  <td className="py-2.5 pr-4 text-text font-medium">{preset.revisit} days</td>
                   <td className="py-2.5 pr-4 text-text">+1.0</td>
                   <td className="py-2.5 text-muted">Intermediate rehearsal</td>
                 </tr>
@@ -96,7 +105,7 @@ export default function AlgorithmExplainer() {
                       Solved
                     </span>
                   </td>
-                  <td className="py-2.5 pr-4 text-text font-medium">14 days</td>
+                  <td className="py-2.5 pr-4 text-text font-medium">{preset.solved} days</td>
                   <td className="py-2.5 pr-4 text-text">+0.0</td>
                   <td className="py-2.5 text-muted">Long-term maintenance</td>
                 </tr>
@@ -111,7 +120,7 @@ export default function AlgorithmExplainer() {
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-rose-700 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20">
                   Struggled
                 </span>
-                <span className="text-text font-medium">2d interval</span>
+                <span className="text-text font-medium">{preset.struggled}d interval</span>
               </div>
               <span className="text-muted text-[11px]">+2.0 weight</span>
             </div>
@@ -121,7 +130,7 @@ export default function AlgorithmExplainer() {
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
                   Revisit
                 </span>
-                <span className="text-text font-medium">5d interval</span>
+                <span className="text-text font-medium">{preset.revisit}d interval</span>
               </div>
               <span className="text-muted text-[11px]">+1.0 weight</span>
             </div>
@@ -131,7 +140,7 @@ export default function AlgorithmExplainer() {
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
                   Solved
                 </span>
-                <span className="text-text font-medium">14d interval</span>
+                <span className="text-text font-medium">{preset.solved}d interval</span>
               </div>
               <span className="text-muted text-[11px]">+0.0 weight</span>
             </div>
@@ -140,7 +149,7 @@ export default function AlgorithmExplainer() {
           <div className="flex items-start gap-2 pt-1 text-[11px] text-muted leading-relaxed">
             <Info className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
             <p>
-              Solved problems return to the queue after 14 days to mitigate forgetting curve decay. Surfacing a problem is an invitation for retention practice, not a negative indicator.
+              Solved problems return to the queue after {preset.solved} days under your active {preset.label} schedule to mitigate forgetting curve decay. Surfacing a problem is an invitation for retention practice, not a negative indicator.
             </p>
           </div>
         </div>

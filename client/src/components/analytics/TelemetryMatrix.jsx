@@ -164,7 +164,7 @@ export default function TelemetryMatrix({
             {totalProblems}
           </div>
 
-          <div className="text-[10px] sm:text-[11px] font-mono text-orange-600 dark:text-[#ed8641] font-medium truncate">
+          <div className="text-[10px] sm:text-[11px] font-mono text-text-secondary font-medium truncate">
             {diffMixSubtext}
           </div>
         </Link>
@@ -190,7 +190,7 @@ export default function TelemetryMatrix({
             </div>
           </div>
 
-          <div className="text-[10px] sm:text-[11px] font-mono text-cyan-700 dark:text-[#5ebdbc] font-medium truncate">
+          <div className="text-[10px] sm:text-[11px] font-mono text-text-secondary font-medium truncate">
             {attemptsSubtext}
           </div>
         </Link>
@@ -216,7 +216,7 @@ export default function TelemetryMatrix({
             </div>
           </div>
 
-          <div className="text-[10px] sm:text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-medium truncate">
+          <div className="text-[10px] sm:text-[11px] font-mono text-emerald-700 dark:text-emerald-400/90 font-medium truncate">
             {solvedSubtext}
           </div>
         </Link>
@@ -240,11 +240,11 @@ export default function TelemetryMatrix({
           <div className="space-y-1">
             <div className="w-full h-1 rounded-full bg-surface-2 overflow-hidden" aria-hidden="true">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-rose-500 to-accent transition-all duration-500"
+                className="h-full rounded-full bg-accent transition-all duration-500"
                 style={{ width: `${successRateNum > 0 ? Math.max(4, Math.min(100, successRateNum)) : 0}%` }}
               />
             </div>
-            <div className="text-[10px] sm:text-[11px] font-mono text-rose-600 dark:text-rose-400 font-medium truncate">
+            <div className="text-[10px] sm:text-[11px] font-mono text-text-secondary font-medium truncate">
               {totalAttempted > 0 ? `${totalSolved} / ${totalAttempted} passed` : 'No attempts'}
             </div>
           </div>

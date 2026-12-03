@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { getRevisionTimingState, formatPriorityScore } from '../../lib/revisionUtils.js';
 import SpotlightCard from '../common/SpotlightCard.jsx';
+import { animateStaggerReveal } from '../../lib/motion.js';
 
 const STATUS_LABELS = {
   solved: 'Solved',
@@ -13,6 +14,17 @@ const STATUS_LABELS = {
  * Displays Queue Depth, Due Today (urgency focal point), and 7-Day Velocity.
  */
 export default function RevisionSummary({ queue = [], loading = false, velocity = null }) {
+  const desktopRowRef = useRef(null);
+
+  useEffect(() => {
+    if (loading || !desktopRowRef.current) return;
+    return animateStaggerReveal(desktopRowRef.current, '[data-gsap-rev-kpi]', {
+      y: 10,
+      duration: 0.28,
+      stagger: 0.045,
+    });
+  }, [loading]);
+
   if (loading) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-pulse">
@@ -90,9 +102,10 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
       </div>
 
       {/* 2. Desktop 3-Card Row (>= sm) */}
-      <div className="hidden sm:grid sm:grid-cols-3 gap-4">
+      <div ref={desktopRowRef} className="hidden sm:grid sm:grid-cols-3 gap-4">
         {/* 1. Queue Depth */}
         <SpotlightCard
+          data-gsap-rev-kpi
           spotlightColor="rgba(237, 134, 65, 0.12)"
           borderColor="rgba(237, 134, 65, 0.38)"
           className="p-4 rounded-xl specular-card specular-card-hover border-t-2 border-t-accent/70 flex flex-col justify-between"
@@ -113,6 +126,7 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
 
         {/* 2. Due Today (Urgency Focal Point) */}
         <SpotlightCard
+          data-gsap-rev-kpi
           spotlightColor="rgba(245, 158, 11, 0.14)"
           borderColor="rgba(245, 158, 11, 0.4)"
           className="p-4 rounded-xl specular-card specular-card-hover border-t-2 border-t-amber-500/80 flex flex-col justify-between"
@@ -143,6 +157,7 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
 
         {/* 3. 7-Day Velocity / Review Throughput */}
         <SpotlightCard
+          data-gsap-rev-kpi
           spotlightColor="rgba(99, 102, 241, 0.12)"
           borderColor="rgba(99, 102, 241, 0.38)"
           className="p-4 rounded-xl specular-card specular-card-hover border-t-2 border-t-indigo-500/70 flex flex-col justify-between"

@@ -11,43 +11,44 @@ html.dark,
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surfaces & Backgrounds - Gopal Maddheshiya Portfolio Dark Obsidian Theme */
-  --bg: #161618;
-  --bg-rgb: 22, 22, 24;
-  --surface: #1e1e21;
-  --surface-rgb: 30, 30, 33;
-  --surface-2: #242428;
-  --surface-2-rgb: 36, 36, 40;
-  --surface-3: #2a2a30;
-  --surface-3-rgb: 42, 42, 48;
-  --surface-hover: #2e2e34;
-  --surface-hover-rgb: 46, 46, 52;
-  --surface-elevated: #33333a;
-  --surface-elevated-rgb: 51, 51, 58;
+  /* Surfaces & Backgrounds - Refined Obsidian Slate Theme (Linear / Vercel Dark) */
+  --bg: #0b0c0f;
+  --bg-rgb: 11, 12, 15;
+  --surface: #12141a;
+  --surface-rgb: 18, 20, 26;
+  --surface-2: #191c24;
+  --surface-2-rgb: 25, 28, 36;
+  --surface-3: #20242e;
+  --surface-3-rgb: 32, 36, 46;
+  --surface-hover: #232834;
+  --surface-hover-rgb: 35, 40, 52;
+  --surface-elevated: #1b1e27;
+  --surface-elevated-rgb: 27, 30, 39;
 
-  /* Borders & Dividers - Warm Charcoal / Zinc */
-  --line: #2d2d32;
-  --line-rgb: 45, 45, 50;
-  --line-subtle: #242428;
-  --line-subtle-rgb: 36, 36, 40;
+  /* Borders & Dividers - Crisp Razor-Thin Slate */
+  --line: #232732;
+  --line-rgb: 35, 39, 50;
+  --line-subtle: #1a1d26;
+  --line-subtle-rgb: 26, 29, 38;
 
   /* Typography / Text Colors */
-  --text: #edecec;
-  --text-rgb: 237, 236, 236;
-  --text-secondary: #a1a1aa;
-  --text-secondary-rgb: 161, 161, 170;
-  --muted: #8e8e99;
-  --muted-rgb: 142, 142, 153;
+  --text: #f3f4f6;
+  --text-rgb: 243, 244, 246;
+  --text-secondary: #9ca3af;
+  --text-secondary-rgb: 156, 163, 175;
+  --muted: #6b7280;
+  --muted-rgb: 107, 114, 128;
 
-  /* Accent (Portfolio Signature Warm Terracotta / Coral-Amber) */
-  --accent: #ed8641;
-  --accent-rgb: 237, 134, 65;
-  --accent-hover: #e0722a;
-  --accent-muted: rgba(237, 134, 65, 0.15);
+  /* Accent (Clean Studio Coral-Orange) */
+  --accent: #f97316;
+  --accent-rgb: 249, 115, 22;
+  --accent-hover: #ea580c;
+  --accent-hover-rgb: 234, 88, 12;
+  --accent-muted: rgba(249, 115, 22, 0.14);
 
-  /* Secondary Accent (Cyan / Teal from Portfolio) */
-  --accent-secondary: #5ebdbc;
-  --accent-secondary-rgb: 94, 189, 188;
+  /* Secondary Accent (Crisp Sky-Cyan) */
+  --accent-secondary: #38bdf8;
+  --accent-secondary-rgb: 56, 189, 248;
 
   /* Status & Difficulty Tokens */
   --easy: #10b981;
@@ -68,43 +69,44 @@ html.light,
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Surfaces & Backgrounds - Premium Studio Porcelain Light Theme */
-  --bg: #f8f8fa;
-  --bg-rgb: 248, 248, 250;
+  /* Surfaces & Backgrounds - Crisp Porcelain Studio Theme */
+  --bg: #f6f7f9;
+  --bg-rgb: 246, 247, 249;
   --surface: #ffffff;
   --surface-rgb: 255, 255, 255;
-  --surface-2: #f1f1f5;
-  --surface-2-rgb: 241, 241, 245;
-  --surface-3: #e8e8ee;
-  --surface-3-rgb: 232, 232, 238;
-  --surface-hover: #f3f3f6;
-  --surface-hover-rgb: 243, 243, 246;
+  --surface-2: #eef0f4;
+  --surface-2-rgb: 238, 240, 244;
+  --surface-3: #e3e6ed;
+  --surface-3-rgb: 227, 230, 237;
+  --surface-hover: #e4e7ee;
+  --surface-hover-rgb: 228, 231, 238;
   --surface-elevated: #ffffff;
   --surface-elevated-rgb: 255, 255, 255;
 
-  /* Borders & Dividers - Crisp subtle zinc */
-  --line: #e3e3e8;
-  --line-rgb: 227, 227, 232;
-  --line-subtle: #ececf0;
-  --line-subtle-rgb: 236, 236, 240;
+  /* Borders & Dividers - Razor-Crisp Modern Slate */
+  --line: #d8dce4;
+  --line-rgb: 216, 220, 228;
+  --line-subtle: #e9ecf1;
+  --line-subtle-rgb: 233, 236, 241;
 
-  /* Typography / Text Colors - High contrast deep ink */
-  --text: #18181b;
-  --text-rgb: 24, 24, 27;
-  --text-secondary: #52525b;
-  --text-secondary-rgb: 82, 82, 91;
-  --muted: #5c5c66;
-  --muted-rgb: 92, 92, 102;
+  /* Typography / Text Colors - High contrast neutral ink */
+  --text: #111827;
+  --text-rgb: 17, 24, 39;
+  --text-secondary: #4b5563;
+  --text-secondary-rgb: 75, 85, 99;
+  --muted: #6b7280;
+  --muted-rgb: 107, 114, 128;
 
-  /* Accent - High-contrast terracotta / burnt amber */
+  /* Accent - High-contrast terracotta / ember */
   --accent: #ea580c;
   --accent-rgb: 234, 88, 12;
   --accent-hover: #c2410c;
-  --accent-muted: rgba(234, 88, 12, 0.12);
+  --accent-hover-rgb: 194, 65, 12;
+  --accent-muted: rgba(234, 88, 12, 0.10);
 
-  /* Secondary Accent - High-contrast cyan/teal */
-  --accent-secondary: #0891b2;
-  --accent-secondary-rgb: 8, 145, 178;
+  /* Secondary Accent (Crisp Sky-Blue) */
+  --accent-secondary: #0284c7;
+  --accent-secondary-rgb: 2, 132, 199;
 
   /* Status & Difficulty Tokens (Tuned for light backgrounds) */
   --easy: #059669;
@@ -148,13 +150,8 @@ body {
   padding: 0;
   background-color: var(--bg);
   background-image:
-    /* Top Ambient Horizon Glow */
-    radial-gradient(circle 850px at 50% -140px, rgba(237, 134, 65, 0.10), transparent 75%),
-    radial-gradient(circle 650px at 95% 15%, rgba(94, 189, 188, 0.045), transparent 65%),
-    /* Classic Precision Engineering Grid */
-    linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    radial-gradient(ellipse 900px 420px at 50% -120px, rgba(249, 115, 22, 0.05), transparent 72%),
+    radial-gradient(ellipse 700px 360px at 90% 10%, rgba(56, 189, 248, 0.03), transparent 70%);
   background-attachment: fixed;
   color: var(--text);
   min-height: 100vh;
@@ -163,11 +160,8 @@ body {
 html.light body {
   background-color: var(--bg);
   background-image:
-    radial-gradient(circle 850px at 50% -140px, rgba(234, 88, 12, 0.05), transparent 75%),
-    radial-gradient(circle 650px at 95% 15%, rgba(8, 145, 178, 0.025), transparent 65%),
-    linear-gradient(to right, rgba(0, 0, 0, 0.024) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.024) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    radial-gradient(ellipse 900px 420px at 50% -120px, rgba(234, 88, 12, 0.03), transparent 72%),
+    radial-gradient(ellipse 700px 360px at 90% 10%, rgba(2, 132, 199, 0.02), transparent 70%);
   background-attachment: fixed;
 }
 
@@ -185,42 +179,40 @@ html.light .shadow-elevated {
 }
 
 /* ==============================================================
-   LUXURY FINISHES & HARDWARE-GRADE SPECULAR DESIGN UTILITIES
+   STUDIO ELEVATION & CRISP HAIRLINE SURFACE UTILITIES
    ============================================================== */
 .specular-card {
   background-color: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: 
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.02),
-    0 4px 20px -2px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.045),
+    0 6px 20px -8px rgba(0, 0, 0, 0.45);
 }
 
 html.light .specular-card {
   background-color: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: 
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
-    0 1px 3px 0 rgba(15, 23, 42, 0.04),
-    0 4px 12px -2px rgba(15, 23, 42, 0.04);
+  box-shadow:
+    0 1px 2px 0 rgba(15, 23, 42, 0.035),
+    0 4px 12px -4px rgba(15, 23, 42, 0.03);
 }
 
 .specular-card-hover {
-  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .specular-card-hover:hover {
-  border-color: rgba(var(--text-rgb), 0.2);
-  box-shadow: 
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.14),
-    0 12px 32px -8px rgba(0, 0, 0, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.07),
+    0 10px 26px -8px rgba(0, 0, 0, 0.55);
 }
 
 html.light .specular-card-hover:hover {
-  border-color: rgba(24, 24, 27, 0.18);
-  box-shadow: 
-    inset 0 1px 0 0 rgba(255, 255, 255, 1),
-    0 8px 24px -4px rgba(15, 23, 42, 0.08);
+  border-color: rgba(17, 24, 39, 0.18);
+  box-shadow:
+    0 2px 6px 0 rgba(15, 23, 42, 0.05),
+    0 10px 22px -6px rgba(15, 23, 42, 0.06);
 }
 
 .glass-panel {

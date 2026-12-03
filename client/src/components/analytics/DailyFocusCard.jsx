@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
 import { Flame, Clock, Plus, ArrowUpRight, CheckCircle2, Sparkles } from 'lucide-react';
 import SpotlightCard from '../common/SpotlightCard.jsx';
 import { getRevisionTimingState } from '../../lib/revisionUtils.js';
+import { prefersReducedMotion } from '../../lib/motion.js';
 
 /**
  * Compute normalized circular daily goal ring metrics.
@@ -60,6 +62,19 @@ export default function DailyFocusCard({
   const R = 32;
   const C = 2 * Math.PI * R;
   const dashOffset = C * (1 - pct / 100);
+  const ringRef = useRef(null);
+
+  useEffect(() => {
+    if (loading || pct <= 0 || !ringRef.current || prefersReducedMotion()) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ringRef.current,
+        { strokeDashoffset: C },
+        { strokeDashoffset: dashOffset, duration: 0.65, ease: 'power3.out' }
+      );
+    }, ringRef);
+    return () => ctx.revert();
+  }, [loading, pct, C, dashOffset]);
 
   const topTiming = topItem ? formatPriorityTiming(topItem) : null;
   const topDiff = (topItem?.difficulty || 'medium').toLowerCase();
@@ -81,13 +96,9 @@ export default function DailyFocusCard({
       as="article"
       spotlightColor="rgba(237, 134, 65, 0.1)"
       borderColor="rgba(237, 134, 65, 0.35)"
-      className="p-4 sm:p-6 rounded-2xl specular-card h-full relative"
+      className="p-4 sm:p-6 rounded-2xl specular-card border-t-2 border-t-accent/75 h-full relative"
     >
-      {/* Subtle signature radial glow anchored at top-left */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-20 -left-20 w-64 h-64 rounded-full bg-accent/15 blur-3xl opacity-70 dark:opacity-50"
-      />
+      {/* Clean hairline card surface (zero blurry corner smudge) */}
 
       {/* TOP SECTION: Daily Goal Radial Gauge + Streak & Due Summary */}
       <div className="relative flex items-center gap-3.5 sm:gap-5">
@@ -110,6 +121,7 @@ export default function DailyFocusCard({
             />
             {pct > 0 && (
               <circle
+                ref={ringRef}
                 cx="40"
                 cy="40"
                 r={R}
@@ -119,7 +131,6 @@ export default function DailyFocusCard({
                 strokeDashoffset={dashOffset}
                 strokeLinecap="round"
                 fill="transparent"
-                style={{ transition: 'stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1)' }}
               />
             )}
           </svg>

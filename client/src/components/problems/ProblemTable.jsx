@@ -241,9 +241,7 @@ export default function ProblemTable({
                         className={`h-7 inline-flex items-center gap-1 px-1.5 rounded-md text-[11px] font-mono font-medium transition-all duration-150 active:scale-95 border ${
                           latest?.code
                             ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/30 shadow-xs'
-                            : latest
-                            ? 'bg-surface-2 hover:bg-surface-hover text-text-secondary border-line'
-                            : 'bg-surface-2/50 text-muted/70 border-line/60 hover:text-text'
+                            : 'bg-surface-2 hover:bg-surface-hover text-text-secondary hover:text-text border-line'
                         }`}
                         title={latest?.code ? 'View Java solution code & logs' : 'View practice logs'}
                       >

@@ -11,10 +11,10 @@ import {
 
 function getCellColor(count) {
   if (!count || count === 0) return 'bg-black/[0.045] dark:bg-white/[0.045] border-transparent';
-  if (count === 1) return 'bg-[#86efac] dark:bg-[#064e3b] border-[#4ade80]/50 dark:border-[#047857]/60';
-  if (count === 2) return 'bg-[#4ade80] dark:bg-[#059669] border-[#22c55e]/60 dark:border-[#10b981]/70';
-  if (count === 3) return 'bg-[#22c55e] dark:bg-[#10b981] border-[#16a34a]/80 dark:border-[#34d399]/80 shadow-[0_0_6px_rgba(34,197,94,0.28)]';
-  return 'bg-[#16a34a] dark:bg-[#4ade80] border-[#15803d] dark:border-[#86efac] shadow-[0_0_10px_rgba(74,222,128,0.45)]';
+  if (count === 1) return 'bg-[#a7f3d0] dark:bg-[#064e3b] border-[#6ee7b7]/60 dark:border-[#047857]/60';
+  if (count === 2) return 'bg-[#34d399] dark:bg-[#047857] border-[#10b981]/60 dark:border-[#059669]/70';
+  if (count === 3) return 'bg-[#10b981] dark:bg-[#059669] border-[#059669]/75 dark:border-[#10b981]/80';
+  return 'bg-[#059669] dark:bg-[#10b981] border-[#047857] dark:border-[#34d399]';
 }
 
 const HEATMAP_RANGES = [
@@ -184,11 +184,10 @@ export default function HeatmapGrid({
                     setWeeksCount(opt.weeks);
                     setSelectedCell(null);
                   }}
-                  className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono font-semibold transition-all cursor-pointer ${
-                    active
-                      ? 'bg-surface text-text shadow-xs border border-line/80'
-                      : 'text-text-secondary hover:text-text border border-transparent'
-                  }`}
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono font-semibold transition-all cursor-pointer ${active
+                    ? 'bg-surface text-text shadow-xs border border-line/80'
+                    : 'text-text-secondary hover:text-text border border-transparent'
+                    }`}
                 >
                   {opt.label}
                 </button>
@@ -223,11 +222,10 @@ export default function HeatmapGrid({
           <div className="w-full select-none p-1">
             {/* Unified CSS Grid: guarantees zero horizontal cutoff, capped 12W cube size, and exact day label row alignment */}
             <div
-              className={`grid items-center w-full ${
-                weeksCount <= 12
-                  ? 'gap-[3px] sm:gap-1 max-w-[232px] sm:max-w-[290px] mx-auto'
-                  : 'gap-[2px] sm:gap-1'
-              }`}
+              className={`grid items-center w-full ${weeksCount <= 12
+                ? 'gap-[3px] sm:gap-1 max-w-[232px] sm:max-w-[290px] mx-auto'
+                : 'gap-[2px] sm:gap-1'
+                }`}
               style={{
                 gridTemplateColumns: `auto repeat(${weeks.length}, minmax(0, 1fr))`,
               }}
@@ -240,9 +238,8 @@ export default function HeatmapGrid({
                   <div key={`mh-${wIdx}`} className="relative h-3.5 min-w-0 mb-0.5">
                     {label && (
                       <span
-                        className={`absolute top-0 text-[9px] sm:text-[10px] font-mono text-text-secondary leading-none whitespace-nowrap ${
-                          wIdx >= weeks.length - 2 ? 'right-0' : 'left-0'
-                        }`}
+                        className={`absolute top-0 text-[9px] sm:text-[10px] font-mono text-text-secondary leading-none whitespace-nowrap ${wIdx >= weeks.length - 2 ? 'right-0' : 'left-0'
+                          }`}
                       >
                         {label}
                       </span>
@@ -299,19 +296,17 @@ export default function HeatmapGrid({
                           onClick={() =>
                             setSelectedCell((prev) => (prev?.date === day.date ? null : day))
                           }
-                          className={`aspect-square w-full min-w-0 block border cursor-pointer transition-all duration-150 focus:outline-none ${
-                            weeksCount <= 12
-                              ? 'rounded-[3px]'
-                              : 'rounded-[2px] sm:rounded-[3px]'
-                          } ${colorClass} ${
-                            isSelected
+                          className={`aspect-square w-full min-w-0 block border cursor-pointer transition-all duration-150 focus:outline-none ${weeksCount <= 12
+                            ? 'rounded-[3px]'
+                            : 'rounded-[2px] sm:rounded-[3px]'
+                            } ${colorClass} ${isSelected
                               ? 'ring-2 ring-accent scale-125 z-20'
                               : isHovered
                                 ? 'ring-2 ring-text/60 scale-125 z-10'
                                 : day.isToday
                                   ? 'ring-1 ring-accent/60'
                                   : ''
-                          }`}
+                            }`}
                         />
                       );
                     })}
@@ -328,10 +323,10 @@ export default function HeatmapGrid({
         <div className="flex items-center justify-end gap-1.5 text-[10px] font-mono text-text-secondary mt-2 pr-0.5">
           <span>Less</span>
           <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-black/[0.045] dark:bg-white/[0.045]" />
-          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#86efac] dark:bg-[#064e3b]" />
-          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#4ade80] dark:bg-[#059669]" />
-          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#22c55e] dark:bg-[#10b981]" />
-          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#16a34a] dark:bg-[#4ade80]" />
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#a7f3d0] dark:bg-[#064e3b]" />
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#34d399] dark:bg-[#047857]" />
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#10b981] dark:bg-[#059669]" />
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2.5px] bg-[#059669] dark:bg-[#10b981]" />
           <span>More</span>
         </div>
       )}

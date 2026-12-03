@@ -14,6 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { getAdvanced } from '../api/analytics.api.js';
+import { animateStaggerReveal, animateScaleBars } from '../lib/motion.js';
 
 export default function AnalyticsPage() {
   const [scope, setScope] = useState('all'); // '30d' | '90d' | 'all'
@@ -26,6 +27,7 @@ export default function AnalyticsPage() {
   const [masteryFilter, setMasteryFilter] = useState('all'); // 'all' | 'Mastered' | 'Proficient' | 'Needs Practice'
 
   const reqSeqRef = useRef(0);
+  const analyticsRef = useRef(null);
 
   const loadData = async (selectedScope) => {
     const seq = ++reqSeqRef.current;
@@ -50,6 +52,22 @@ export default function AnalyticsPage() {
   useEffect(() => {
     loadData(scope);
   }, [scope]);
+
+  useEffect(() => {
+    if (loading || error || !data || !analyticsRef.current) return;
+    const cleanSections = animateStaggerReveal(analyticsRef.current, '[data-gsap-section]', {
+      y: 12,
+      duration: 0.32,
+      stagger: 0.05,
+    });
+    const cleanBarsX = animateScaleBars(analyticsRef.current, '[data-gsap-bar-x]', 'x');
+    const cleanBarsY = animateScaleBars(analyticsRef.current, '[data-gsap-bar-y]', 'y');
+    return () => {
+      cleanSections();
+      cleanBarsX();
+      cleanBarsY();
+    };
+  }, [loading, error, data]);
 
   // Topic Mastery filtered list
   const filteredTopics = useMemo(() => {
@@ -80,7 +98,7 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-16">
+    <div ref={analyticsRef} className="space-y-8 max-w-6xl mx-auto pb-16">
       {/* Header & Scope Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -135,7 +153,7 @@ export default function AnalyticsPage() {
           <button
             type="button"
             onClick={() => loadData(scope)}
-            className="px-4 py-2 rounded-xl bg-surface border border-line text-xs font-medium text-text hover:border-accent"
+            className="px-4 py-2 rounded-xl bg-surface-2 hover:bg-surface-hover border border-line text-xs font-medium text-text hover:border-accent transition-colors"
           >
             Retry Loading
           </button>
@@ -143,7 +161,7 @@ export default function AnalyticsPage() {
       ) : (
         <>
           {/* SECTION 1: TOP-TIER DEEP KPI CARDS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div data-gsap-section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {/* 1. Avg Solve Speed */}
             <div className="p-5 rounded-2xl bg-surface border border-line shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2">
@@ -246,7 +264,7 @@ export default function AnalyticsPage() {
           </div>
 
           {/* SECTION 2: SPEED BENCHMARK & RECALL ACCURACY */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div data-gsap-section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Speed Benchmark by Difficulty Tier */}
             <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-line shadow-xs space-y-4">
               <div className="flex items-center justify-between">
@@ -295,6 +313,7 @@ export default function AnalyticsPage() {
                       </div>
                       <div className="h-2.5 rounded-full bg-surface-2 overflow-hidden border border-line/40">
                         <div
+                          data-gsap-bar-x
                           className={`h-full ${item.color} rounded-full transition-all duration-500`}
                           style={{ width: `${item.mins > 0 ? Math.max(5, pct) : 0}%` }}
                         />
@@ -357,13 +376,16 @@ export default function AnalyticsPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-text">Long-term Recall Stability</span>
                   <span className="font-mono font-bold text-accent">
-                    {data?.accuracyMetrics?.retentionRatePct || 0}%
+                    {data?.accuracyMetrics?.retentionRatePct != null
+                      ? `${data.accuracyMetrics.retentionRatePct}%`
+                      : '—'}
                   </span>
                 </div>
                 <div className="h-2 rounded-full bg-surface-2 overflow-hidden border border-line/40">
                   <div
+                    data-gsap-bar-x
                     className="h-full bg-accent rounded-full transition-all duration-500"
-                    style={{ width: `${data?.accuracyMetrics?.retentionRatePct || 0}%` }}
+                    style={{ width: `${data?.accuracyMetrics?.retentionRatePct ?? 0}%` }}
                   />
                 </div>
                 <p className="text-[11px] text-muted leading-relaxed">
@@ -374,7 +396,7 @@ export default function AnalyticsPage() {
           </div>
 
           {/* SECTION 3: PLATFORM SHARE & WEEKLY RHYTHM */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div data-gsap-section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Platform Share */}
             <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-line shadow-xs space-y-4">
               <div className="flex items-center justify-between">
@@ -399,6 +421,7 @@ export default function AnalyticsPage() {
                       </div>
                       <div className="h-2 rounded-full bg-surface-2 overflow-hidden border border-line/40">
                         <div
+                          data-gsap-bar-x
                           className={`h-full bg-gradient-to-r ${platformColors[item.platform] || platformColors.Other
                             } rounded-full transition-all duration-500`}
                           style={{ width: `${Math.max(4, item.percentage)}%` }}
@@ -448,6 +471,7 @@ export default function AnalyticsPage() {
                       </div>
                       <div className="w-full max-w-[32px] bg-surface-2 rounded-t-lg overflow-hidden flex flex-col justify-end h-28 border-t border-x border-line">
                         <div
+                          data-gsap-bar-y
                           className={`w-full rounded-t-lg transition-all duration-500 ${isPeak
                               ? 'bg-accent'
                               : 'bg-zinc-300/85 dark:bg-zinc-700/75 group-hover:bg-accent/55'
@@ -483,7 +507,7 @@ export default function AnalyticsPage() {
           </div>
 
           {/* SECTION 4: COMPREHENSIVE TOPIC MASTERY MATRIX */}
-          <div className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs space-y-6 overflow-hidden">
+          <div data-gsap-section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 shadow-xs space-y-6 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">

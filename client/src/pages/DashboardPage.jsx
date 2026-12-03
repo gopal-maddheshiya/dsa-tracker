@@ -29,6 +29,7 @@ import HeatmapGrid, { computeCurrentStreak } from '../components/analytics/Heatm
 import RevisionQueuePreview from '../components/analytics/RevisionQueuePreview.jsx';
 import ProblemFormModal from '../components/problems/ProblemFormModal.jsx';
 import AttemptFormModal from '../components/problems/AttemptFormModal.jsx';
+import { animateStaggerReveal } from '../lib/motion.js';
 
 /**
  * DashboardPage: Signature Studio Cockpit for DSA preparation.
@@ -55,6 +56,15 @@ export default function DashboardPage() {
   const isMountedRef = useRef(true);
   const isBusyRef = useRef(false);
   const toastTimerRef = useRef(null);
+  const dashboardRef = useRef(null);
+
+  useEffect(() => {
+    return animateStaggerReveal(dashboardRef.current, '[data-gsap-band]', {
+      y: 12,
+      duration: 0.34,
+      stagger: 0.055,
+    });
+  }, []);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -266,7 +276,7 @@ export default function DashboardPage() {
     .join(' · ');
 
   return (
-    <div className="space-y-5 sm:space-y-6 pb-10">
+    <div ref={dashboardRef} className="space-y-5 sm:space-y-6 pb-10">
       {/* Live Feedback Toast Banner */}
       {actionToast && (
         <div
@@ -282,7 +292,7 @@ export default function DashboardPage() {
       {/* ==============================================================
           BAND 1: CLEAN EDITORIAL STUDIO HEADER
           ============================================================== */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+      <div data-gsap-band className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
         <div>
           <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold tracking-tight text-text leading-tight">
             {timeGreeting}, {firstName}
@@ -297,7 +307,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => setIsAddProblemOpen(true)}
-            className="flex-1 md:flex-initial h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-semibold text-white bg-gradient-to-b from-accent to-accent-hover hover:brightness-110 rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_10px_rgba(237,134,65,0.3)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_4px_16px_rgba(237,134,65,0.45)] whitespace-nowrap cursor-pointer"
+            className="flex-1 md:flex-initial h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-semibold text-white bg-accent hover:bg-accent-hover rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-xs whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
             <span>Add Problem</span>
@@ -305,7 +315,7 @@ export default function DashboardPage() {
 
           <Link
             to="/revision"
-            className="h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs font-medium text-text-secondary hover:text-text bg-surface hover:bg-surface-hover border border-line rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle whitespace-nowrap shrink-0"
+            className="h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle whitespace-nowrap shrink-0"
           >
             <span>Review Queue</span>
             {dueReviewCount > 0 && (
@@ -320,7 +330,7 @@ export default function DashboardPage() {
             type="button"
             onClick={loadDashboard}
             disabled={isRefreshing}
-            className="w-10 h-10 sm:w-9 sm:h-9 p-0 inline-flex items-center justify-center rounded-xl bg-surface hover:bg-surface-hover border border-line text-text-secondary hover:text-text transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle disabled:opacity-50 shrink-0 cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 p-0 inline-flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-hover border border-line text-text-secondary hover:text-text transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle disabled:opacity-55 shrink-0 cursor-pointer"
             title="Refresh dashboard telemetry"
             aria-label="Refresh dashboard telemetry"
           >
@@ -369,7 +379,7 @@ export default function DashboardPage() {
       {/* ==============================================================
           BAND 2: HERO DAILY MISSION + UNIFIED TELEMETRY MATRIX
           ============================================================== */}
-      <section aria-label="Daily Mission and Telemetry" className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch animate-stagger-1">
+      <section data-gsap-band aria-label="Daily Mission and Telemetry" className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch">
         <div className="xl:col-span-7 flex flex-col">
           <DailyFocusCard
             dailyGoal={user?.dailyGoal || 2}
@@ -409,7 +419,7 @@ export default function DashboardPage() {
       {/* ==============================================================
           BAND 3: SOLVE VELOCITY + STREAMLINED REVISION QUEUE
           ============================================================== */}
-      <section aria-label="Velocity and Revision Queue" className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch animate-stagger-2">
+      <section data-gsap-band aria-label="Velocity and Revision Queue" className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch">
         <div className="xl:col-span-7 flex flex-col">
           <TrendChart
             data={trendState.data}
@@ -434,7 +444,7 @@ export default function DashboardPage() {
       {/* ==============================================================
           BAND 4: PRACTICE CONSISTENCY HEATMAP + DIFFICULTY BREAKDOWN
           ============================================================== */}
-      <section aria-label="Consistency and Difficulty Distribution" className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch animate-stagger-3">
+      <section data-gsap-band aria-label="Consistency and Difficulty Distribution" className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
         <div className="lg:col-span-7 flex flex-col">
           <HeatmapGrid
             data={heatmapState.data}
@@ -458,7 +468,7 @@ export default function DashboardPage() {
       {/* ==============================================================
           BAND 5: FULL-WIDTH TOPIC FOCUS RADAR (2-COLUMN RESPONSIVE)
           ============================================================== */}
-      <section aria-label="Topic Performance Radar" className="animate-stagger-4">
+      <section data-gsap-band aria-label="Topic Performance Radar">
         <TopicWeaknessChart
           topics={topicsState.data}
           loading={topicsState.loading}

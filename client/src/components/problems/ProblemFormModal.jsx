@@ -4,6 +4,7 @@ import FormAlert from '../common/FormAlert';
 import { PLATFORM_NAMES } from './ProblemBadges';
 import { problemsApi } from '../../api/problems.api';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { animateDialogEntrance } from '../../lib/motion.js';
 
 const PLATFORMS = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -70,6 +71,9 @@ export default function ProblemFormModal({
     setMetaSuccessMsg(null);
     setMetaErrorMsg(null);
     setFetchingMeta(false);
+    if (isOpen) {
+      return animateDialogEntrance(dialogRef.current);
+    }
   }, [initialData, isOpen]);
 
   // Lock body scroll when modal is open and restore on close/unmount
@@ -365,7 +369,7 @@ export default function ProblemFormModal({
                 type="button"
                 onClick={() => handleFetchMetadata(formData.link)}
                 disabled={fetchingMeta || !formData.link.trim()}
-                className="h-9 px-2.5 sm:px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md text-xs font-medium bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 transition-all duration-150 active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+                className="h-9 px-2.5 sm:px-3 shrink-0 inline-flex items-center gap-1.5 rounded-md text-xs font-medium bg-accent/15 hover:bg-accent/25 text-accent border border-accent/35 transition-all duration-150 active:scale-95 disabled:opacity-55 disabled:cursor-not-allowed"
                 title="Auto-fetch problem title, difficulty, topics and platform"
               >
                 {fetchingMeta ? (

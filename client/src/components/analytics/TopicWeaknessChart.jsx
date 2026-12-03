@@ -40,25 +40,25 @@ function getTopicIcon(topicName = '') {
 export function getPerformanceTheme(strugglePct) {
   if (strugglePct >= 50) {
     return {
-      barClass: 'bg-rose-500',
+      barClass: 'bg-rose-500/85',
       textClass: 'text-rose-600 dark:text-rose-400',
       badgeBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-      iconBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+      iconBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/15',
     };
   }
   if (strugglePct >= 20) {
     return {
-      barClass: 'bg-amber-500',
+      barClass: 'bg-amber-500/85',
       textClass: 'text-amber-600 dark:text-amber-400',
       badgeBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-      iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+      iconBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/15',
     };
   }
   return {
-    barClass: 'bg-emerald-500',
+    barClass: 'bg-emerald-500/85',
     textClass: 'text-emerald-600 dark:text-emerald-400',
     badgeBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+    iconBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/15',
   };
 }
 

@@ -9,6 +9,7 @@ import RevisionCard from '../components/revision/RevisionCard.jsx';
 import AlgorithmExplainer from '../components/revision/AlgorithmExplainer.jsx';
 import AttemptFormModal from '../components/problems/AttemptFormModal.jsx';
 import ViewLogModal from '../components/problems/ViewLogModal.jsx';
+import { animateStaggerReveal } from '../lib/motion.js';
 
 /**
  * RevisionPage: Explainable spaced-repetition revision workspace.
@@ -90,6 +91,18 @@ export default function RevisionPage() {
     return () => window.removeEventListener('focus', handleFocus);
   }, [loadRevisionData]);
 
+  const queueListRef = useRef(null);
+  const hasAnimatedQueueRef = useRef(false);
+
+  useEffect(() => {
+    if (loading || queue.length === 0 || hasAnimatedQueueRef.current || !queueListRef.current) return;
+    hasAnimatedQueueRef.current = true;
+    return animateStaggerReveal(queueListRef.current, '[data-gsap-rev-card]', {
+      y: 12,
+      duration: 0.3,
+      stagger: 0.035,
+    });
+  }, [loading, queue.length]);
   const [attemptingProblem, setAttemptingProblem] = useState(null);
   const [editingAttemptData, setEditingAttemptData] = useState(null);
   const [viewingLogProblem, setViewingLogProblem] = useState(null);
@@ -214,7 +227,7 @@ export default function RevisionPage() {
               disabled={isRefreshing}
               title="Refresh revision queue"
               aria-label="Refresh revision queue"
-              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text bg-surface hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent shadow-xs"
+              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all duration-150 active:scale-95 disabled:opacity-55 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent shadow-xs"
             >
               <RotateCw
                 className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
@@ -268,8 +281,8 @@ export default function RevisionPage() {
                   type="button"
                   onClick={() => setFilterUrgency('all')}
                   className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg text-xs font-mono font-medium transition-all active:scale-95 inline-flex items-center gap-1.5 ${filterUrgency === 'all'
-                      ? 'bg-accent text-white shadow-xs'
-                      : 'bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover border border-line'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover border border-line'
                     }`}
                 >
                   <span>All</span>
@@ -282,8 +295,8 @@ export default function RevisionPage() {
                   type="button"
                   onClick={() => setFilterUrgency(filterUrgency === 'due' ? 'all' : 'due')}
                   className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg text-xs font-mono font-medium transition-all active:scale-95 inline-flex items-center gap-1.5 ${filterUrgency === 'due'
-                      ? 'bg-amber-500 text-white shadow-xs'
-                      : 'bg-surface-2 text-text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-surface-hover border border-line'
+                    ? 'bg-amber-500 text-white shadow-xs'
+                    : 'bg-surface-2 text-text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-surface-hover border border-line'
                     }`}
                 >
                   <Clock className="w-3 h-3 shrink-0" />
@@ -297,8 +310,8 @@ export default function RevisionPage() {
                   type="button"
                   onClick={() => setFilterUrgency(filterUrgency === 'overdue' ? 'all' : 'overdue')}
                   className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg text-xs font-mono font-medium transition-all active:scale-95 inline-flex items-center gap-1.5 ${filterUrgency === 'overdue'
-                      ? 'bg-rose-500 text-white shadow-xs'
-                      : 'bg-surface-2 text-text-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-surface-hover border border-line'
+                    ? 'bg-rose-500 text-white shadow-xs'
+                    : 'bg-surface-2 text-text-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-surface-hover border border-line'
                     }`}
                 >
                   <AlertCircle className="w-3 h-3 shrink-0" />
@@ -312,8 +325,8 @@ export default function RevisionPage() {
                   type="button"
                   onClick={() => setFilterUrgency(filterUrgency === 'hard' ? 'all' : 'hard')}
                   className={`whitespace-nowrap shrink-0 h-8 px-3 rounded-lg text-xs font-mono font-medium transition-all active:scale-95 inline-flex items-center gap-1.5 ${filterUrgency === 'hard'
-                      ? 'bg-purple-600 text-white shadow-xs'
-                      : 'bg-surface-2 text-text-secondary hover:text-purple-600 dark:hover:text-purple-400 hover:bg-surface-hover border border-line'
+                    ? 'bg-purple-600 text-white shadow-xs'
+                    : 'bg-surface-2 text-text-secondary hover:text-purple-600 dark:hover:text-purple-400 hover:bg-surface-hover border border-line'
                     }`}
                 >
                   <span>Hard</span>
@@ -357,8 +370,8 @@ export default function RevisionPage() {
                   type="button"
                   onClick={() => setFilterTopic('')}
                   className={`whitespace-nowrap shrink-0 h-6 px-2.5 rounded-full text-[11px] font-mono transition-all active:scale-95 inline-flex items-center gap-1 ${!filterTopic
-                      ? 'bg-accent/15 text-accent border border-accent/30 font-semibold'
-                      : 'bg-surface-2/70 text-text-secondary hover:text-text hover:bg-surface-2 border border-line'
+                    ? 'bg-accent/15 text-accent border border-accent/30 font-semibold'
+                    : 'bg-surface-2/70 text-text-secondary hover:text-text hover:bg-surface-2 border border-line'
                     }`}
                 >
                   All Topics
@@ -372,8 +385,8 @@ export default function RevisionPage() {
                       type="button"
                       onClick={() => setFilterTopic(isSelected ? '' : t)}
                       className={`whitespace-nowrap shrink-0 h-6 px-2.5 rounded-full text-[11px] font-mono transition-all active:scale-95 inline-flex items-center gap-1.5 ${isSelected
-                          ? 'bg-accent text-white font-semibold shadow-xs'
-                          : 'bg-surface-2/70 text-text-secondary hover:text-text hover:bg-surface-2 border border-line'
+                        ? 'bg-accent text-white font-semibold shadow-xs'
+                        : 'bg-surface-2/70 text-text-secondary hover:text-text hover:bg-surface-2 border border-line'
                         }`}
                     >
                       <span>{t}</span>
@@ -542,19 +555,20 @@ export default function RevisionPage() {
 
         {/* Ranked Revision Queue List */}
         {!loading && !error && queue.length > 0 && (
-          <div className="space-y-3">
+          <div ref={queueListRef} className="space-y-3">
             {filteredQueue.length > 0 ? (
               filteredQueue.map((item, index) => (
-                <RevisionCard
-                  key={item.id || index}
-                  item={item}
-                  index={queueRankMap.get(item.id) ?? index}
-                  onQuickLog={(p) => {
-                    setEditingAttemptData(null);
-                    setAttemptingProblem(p);
-                  }}
-                  onViewLogs={(p) => setViewingLogProblem(p)}
-                />
+                <div key={item.id || index} data-gsap-rev-card>
+                  <RevisionCard
+                    item={item}
+                    index={queueRankMap.get(item.id) ?? index}
+                    onQuickLog={(p) => {
+                      setEditingAttemptData(null);
+                      setAttemptingProblem(p);
+                    }}
+                    onViewLogs={(p) => setViewingLogProblem(p)}
+                  />
+                </div>
               ))
             ) : (
               <div className="p-10 rounded-2xl specular-card text-center space-y-3">

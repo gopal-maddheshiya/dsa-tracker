@@ -19,6 +19,7 @@ import {
 import { useTheme } from '../../context/ThemeContext';
 import { problemsApi } from '../../api/problems.api.js';
 import useFocusTrap from '../../hooks/useFocusTrap';
+import { animateDialogEntrance } from '../../lib/motion.js';
 
 /**
  * CommandPalette: Raycast / Linear style universal floating command palette.
@@ -47,6 +48,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       // Lock background scroll
       const prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
+      const cancelAnim = animateDialogEntrance(panelRef.current);
 
       // Auto-focus input
       const timer = setTimeout(() => {
@@ -62,6 +64,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       window.addEventListener('keydown', handleGlobalEscape);
 
       return () => {
+        cancelAnim();
         clearTimeout(timer);
         window.removeEventListener('keydown', handleGlobalEscape);
         document.body.style.overflow = prevOverflow;

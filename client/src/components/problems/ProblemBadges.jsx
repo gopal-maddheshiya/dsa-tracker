@@ -110,10 +110,10 @@ export function PlatformBadge({ platform, className = '' }) {
   const label = PLATFORM_NAMES[norm] || platform || 'Other';
 
   const brandStyles = {
-    leetcode: 'text-amber-700 dark:text-amber-400/90 border-amber-500/25 bg-amber-500/10',
-    gfg: 'text-emerald-700 dark:text-emerald-400/90 border-emerald-500/25 bg-emerald-500/10',
-    codechef: 'text-orange-700 dark:text-orange-400/90 border-orange-500/25 bg-orange-500/10',
-    hackerrank: 'text-green-700 dark:text-green-400/90 border-green-500/25 bg-green-500/10',
+    leetcode: 'text-text-secondary border-line bg-surface-2/85',
+    gfg: 'text-emerald-700 dark:text-emerald-400/85 border-emerald-500/20 bg-emerald-500/[0.07]',
+    codechef: 'text-orange-700 dark:text-orange-400/85 border-orange-500/20 bg-orange-500/[0.07]',
+    hackerrank: 'text-green-700 dark:text-green-400/85 border-green-500/20 bg-green-500/[0.07]',
     other: 'text-text-secondary border-line bg-surface-2',
   }[norm] || 'text-text-secondary border-line bg-surface-2';
 

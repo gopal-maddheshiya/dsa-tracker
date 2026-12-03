@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { animateDialogEntrance } from '../../lib/motion.js';
 
 /**
  * DeleteConfirmModal
@@ -18,11 +19,14 @@ export default function DeleteConfirmModal({
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const modalRef = useFocusTrap(isOpen);
+  const modalRef = useRef(null);
+
+  useFocusTrap(modalRef, isOpen);
 
   useEffect(() => {
     if (isOpen) {
       setError('');
+      return animateDialogEntrance(modalRef.current);
     }
   }, [isOpen]);
 

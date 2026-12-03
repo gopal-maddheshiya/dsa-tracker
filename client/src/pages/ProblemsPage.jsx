@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Plus, FolderPlus, SearchX, RotateCw, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import problemsApi from '../api/problems.api';
 import { useNotifications } from '../context/NotificationContext';
+import { useSmoothScroll } from '../components/common/SmoothScrollProvider';
 import ProblemStatsBar from '../components/problems/ProblemStatsBar';
 import ProblemFilters from '../components/problems/ProblemFilters';
 import ProblemTable from '../components/problems/ProblemTable';
@@ -22,6 +23,7 @@ import ProblemPagination from '../components/problems/ProblemPagination';
 export default function ProblemsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { refreshNotifications } = useNotifications();
+  const { scrollTo } = useSmoothScroll();
   const [problems, setProblems] = useState([]);
   const [scopeProblems, setScopeProblems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -239,7 +241,7 @@ export default function ProblemsPage() {
     if (typeof window !== 'undefined') {
       const target = document.getElementById('problems-list-section');
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollTo(target, { offset: -84 });
       }
     }
   };
@@ -365,7 +367,7 @@ export default function ProblemsPage() {
               disabled={isRefreshing || loading}
               title="Refresh problem list"
               aria-label="Refresh problem list"
-              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text bg-surface hover:bg-surface-hover border border-line rounded-xl transition-all active:scale-95 disabled:opacity-50 shadow-xs"
+              className="h-9 w-9 p-0 inline-flex items-center justify-center text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all active:scale-95 disabled:opacity-55 shadow-xs"
             >
               <RotateCw
                 className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-accent' : ''}`}
@@ -375,7 +377,7 @@ export default function ProblemsPage() {
             <button
               type="button"
               onClick={() => setIsCreateOpen(true)}
-              className="h-9 inline-flex items-center gap-1.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold bg-gradient-to-r from-accent to-accent-hover hover:brightness-110 text-white rounded-xl transition-all active:scale-95 shadow-[0_6px_18px_-4px_rgba(249,115,22,0.45),inset_0_1px_0_rgba(255,255,255,0.22)]"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl transition-all active:scale-95 shadow-xs"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add problem</span>

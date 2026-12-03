@@ -83,18 +83,21 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // GSAP smooth page transition on route change
+  // GSAP smooth page transition on route change with scoped cleanup
   useEffect(() => {
-    if (mainRef.current && typeof window !== 'undefined') {
-      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!prefersReducedMotion) {
-        gsap.fromTo(
-          mainRef.current,
-          { opacity: 0, y: 10 },
-          { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out', clearProps: 'transform' }
-        );
-      }
-    }
+    if (!mainRef.current || typeof window === 'undefined') return;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        mainRef.current,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out', clearProps: 'transform,opacity' }
+      );
+    }, mainRef);
+
+    return () => ctx.revert();
   }, [location.pathname]);
 
   // Collapsible sidebar state with localStorage persistence
@@ -184,12 +187,12 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-bg text-text flex font-sans antialiased selection:bg-accent/25 selection:text-white relative">
-      {/* Atmospheric Top-Center Ambient Glow Aura (Contained so it never overflows or breaks sticky) */}
+      {/* Atmospheric Minimal Zenith Aura (Understated clean tint, zero brown haze) */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden -z-0"
       >
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[480px] opacity-40 dark:opacity-35 blur-[120px] bg-gradient-to-b from-accent/25 via-accent/10 to-transparent" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[960px] h-[320px] opacity-20 dark:opacity-15 blur-[110px] bg-gradient-to-b from-accent/15 via-accent/5 to-transparent" />
       </div>
 
       {/* ==============================================================
@@ -197,7 +200,7 @@ export default function AppLayout() {
           ============================================================== */}
       <aside
         aria-label="Primary Sidebar Navigation"
-        className={`hidden lg:flex flex-col justify-between shrink-0 sticky top-0 h-screen select-none z-30 bg-surface/85 dark:bg-[#19191c]/90 backdrop-blur-md border-r border-line/70 transition-all duration-300 ease-in-out ${
+        className={`hidden lg:flex flex-col justify-between shrink-0 sticky top-0 h-screen select-none z-30 bg-surface/95 dark:bg-[#0e1015]/95 backdrop-blur-md border-r border-line transition-all duration-300 ease-in-out ${
           isCollapsed ? 'w-20 p-3' : 'w-56 xl:w-64 p-4 xl:p-5'
         }`}
       >
@@ -263,17 +266,23 @@ export default function AppLayout() {
                       to={item.path}
                       title={item.name}
                       aria-current={isItemActive ? 'page' : undefined}
-                      className={`flex items-center gap-3 rounded-xl text-xs font-medium transition-all ${
+                      className={`relative flex items-center gap-3 rounded-xl text-xs transition-all ${
                         isCollapsed ? 'justify-center w-11 h-11 mx-auto p-0' : 'px-3 py-2.5'
                       } ${
                         isItemActive
-                          ? 'bg-gradient-to-r from-accent to-accent-hover text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_16px_rgba(237,134,65,0.25)]'
-                          : 'text-text-secondary hover:text-text hover:bg-surface-2/70'
+                          ? 'bg-surface-2 dark:bg-white/[0.08] text-text font-semibold border border-line dark:border-white/[0.1] shadow-xs'
+                          : 'text-text-secondary hover:text-text hover:bg-surface-2/60 dark:hover:bg-white/[0.04] border border-transparent font-medium'
                       }`}
                     >
+                      {isItemActive && !isCollapsed && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-accent"
+                        />
+                      )}
                       <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          isItemActive ? 'text-white' : 'text-muted'
+                        className={`w-4 h-4 shrink-0 transition-colors ${
+                          isItemActive ? 'text-accent' : 'text-muted'
                         }`}
                       />
                       {!isCollapsed && <span className="truncate">{item.name}</span>}
@@ -332,7 +341,7 @@ export default function AppLayout() {
             {/* Dedicated backdrop glass layer avoids creating a fixed-position containing block on <header> */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-surface/80 dark:bg-[#19191d]/80 backdrop-blur-xl backdrop-saturate-150 border border-line/70 dark:border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_4px_20px_rgba(0,0,0,0.08)]"
+              className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-surface/92 dark:bg-[#12141a]/90 backdrop-blur-xl backdrop-saturate-150 border border-line dark:border-white/[0.08] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.45)]"
             />
 
             {/* Mobile Top Navbar: Brand Left, Notifications / Search / Theme Right */}
@@ -355,8 +364,8 @@ export default function AppLayout() {
                     aria-haspopup="dialog"
                     className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all active:scale-95 relative cursor-pointer ${
                       isOpen
-                        ? 'border-accent/50 bg-surface-2 text-accent'
-                        : 'border-line/65 bg-surface-2/50 text-text-secondary hover:text-text hover:bg-surface-2'
+                        ? 'border-accent/55 bg-surface-2 text-accent shadow-xs'
+                        : 'border-line bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover shadow-xs'
                     }`}
                     title={`Notifications (${unreadCount} unread)`}
                     aria-label={`Notifications (${unreadCount} unread)`}
@@ -379,7 +388,7 @@ export default function AppLayout() {
                 <button
                   type="button"
                   onClick={() => setIsPaletteOpen(true)}
-                  className="w-9 h-9 rounded-full bg-surface-2/50 border border-line/65 flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-2 active:scale-95 transition-all cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-surface-2 border border-line flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-hover active:scale-95 transition-all shadow-xs cursor-pointer"
                   title="Search commands or problems"
                   aria-label="Search commands or problems"
                 >
@@ -390,14 +399,15 @@ export default function AppLayout() {
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="w-9 h-9 rounded-full bg-surface-2/50 border border-line/65 flex items-center justify-center text-text-secondary hover:text-text hover:bg-surface-2 active:scale-95 transition-all cursor-pointer"
+                  aria-pressed={theme === 'light'}
+                  className="w-9 h-9 rounded-full bg-surface-2 border border-line flex items-center justify-center text-text hover:bg-surface-hover active:scale-95 transition-all shadow-xs cursor-pointer"
                   title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                   aria-label="Toggle theme"
                 >
                   {theme === 'dark' ? (
                     <Sun className="w-4 h-4 text-amber-400" />
                   ) : (
-                    <Moon className="w-4 h-4 text-indigo-500" />
+                    <Moon className="w-4 h-4 text-indigo-600" />
                   )}
                 </button>
               </div>
@@ -416,7 +426,7 @@ export default function AppLayout() {
             <button
               type="button"
               onClick={() => setIsPaletteOpen(true)}
-              className="hidden lg:flex items-center gap-2.5 flex-1 min-w-0 max-w-sm xl:max-w-lg mx-auto bg-surface-2/45 border border-line/60 rounded-full pl-3.5 pr-2.5 py-1.5 text-xs text-muted hover:border-accent/45 hover:bg-surface-2/80 hover:text-text transition-all duration-200 group text-left shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] cursor-pointer"
+              className="hidden lg:flex items-center gap-2.5 flex-1 min-w-0 max-w-sm xl:max-w-lg mx-auto bg-surface-2 border border-line rounded-full pl-3.5 pr-2.5 py-1.5 text-xs text-text-secondary hover:border-accent/55 hover:bg-surface-hover hover:text-text transition-all duration-200 group text-left shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] cursor-pointer"
               aria-label="Open Command Palette (Ctrl+K)"
             >
               <Search className="w-4 h-4 text-muted group-hover:text-accent shrink-0 transition-colors pointer-events-none" />
@@ -439,14 +449,25 @@ export default function AppLayout() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="w-9 h-9 rounded-full border border-line/60 bg-surface-2/45 hover:bg-surface-2/90 hover:border-line flex items-center justify-center text-text-secondary hover:text-text transition-all active:scale-95 group cursor-pointer"
+                aria-pressed={theme === 'light'}
+                className="h-9 px-2.5 xl:px-3 rounded-full border border-line bg-surface-2 hover:bg-surface-hover hover:border-accent/45 flex items-center justify-center gap-1.5 text-text transition-all active:scale-95 group shadow-xs cursor-pointer"
                 title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 aria-label="Toggle theme"
               >
                 {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 text-amber-400 group-hover:rotate-45 transition-transform duration-300" />
+                  <>
+                    <Sun className="w-4 h-4 text-amber-400 group-hover:rotate-45 transition-transform duration-300 shrink-0" />
+                    <span className="hidden xl:inline text-[11px] font-mono font-semibold text-text-secondary group-hover:text-text">
+                      Light
+                    </span>
+                  </>
                 ) : (
-                  <Moon className="w-4 h-4 text-indigo-500 group-hover:-rotate-12 transition-transform duration-300" />
+                  <>
+                    <Moon className="w-4 h-4 text-indigo-600 group-hover:-rotate-12 transition-transform duration-300 shrink-0" />
+                    <span className="hidden xl:inline text-[11px] font-mono font-semibold text-text-secondary group-hover:text-text">
+                      Dark
+                    </span>
+                  </>
                 )}
               </button>
 
@@ -458,10 +479,10 @@ export default function AppLayout() {
                   data-notification-trigger="true"
                   aria-expanded={isOpen}
                   aria-haspopup="dialog"
-                  className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all active:scale-95 relative group cursor-pointer ${
+                  className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all active:scale-95 relative group cursor-pointer shadow-xs ${
                     isOpen
-                      ? 'bg-surface-2 text-text border-accent/50 shadow-xs'
-                      : 'border-line/60 bg-surface-2/45 hover:bg-surface-2/90 hover:border-line text-text-secondary hover:text-text'
+                      ? 'bg-surface-2 text-text border-accent/55'
+                      : 'border-line bg-surface-2 hover:bg-surface-hover hover:border-accent/45 text-text-secondary hover:text-text'
                   }`}
                   title={`Notifications (${unreadCount} unread)`}
                   aria-label={`Notifications (${unreadCount} unread)`}
@@ -484,7 +505,7 @@ export default function AppLayout() {
               {/* User Profile Pill linking to /profile */}
               <Link
                 to="/profile"
-                className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-surface-2/45 border border-line/60 hover:border-accent/45 hover:bg-surface-2/90 transition-all active:scale-95 group shadow-xs"
+                className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-surface-2 border border-line hover:border-accent/45 hover:bg-surface-hover transition-all active:scale-95 group shadow-xs"
                 title="Developer Profile"
               >
                 <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[#ed8641] to-[#f97316] text-white font-bold flex items-center justify-center text-xs font-mono shadow-xs shrink-0">

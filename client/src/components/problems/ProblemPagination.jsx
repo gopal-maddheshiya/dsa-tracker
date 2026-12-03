@@ -98,7 +98,7 @@ export default function ProblemPagination({
           type="button"
           onClick={() => onPageChange(1)}
           disabled={currentPage <= 1}
-          className="h-8 w-7 sm:w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 w-7 sm:w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text bg-surface-2/75 hover:bg-surface-hover border border-line/80 disabled:opacity-45 disabled:pointer-events-none transition-all active:scale-95"
           title="First page"
           aria-label="Go to first page"
         >
@@ -110,7 +110,7 @@ export default function ProblemPagination({
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage <= 1}
-          className="h-8 px-1.5 sm:px-2 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 px-1.5 sm:px-2 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text bg-surface-2/75 hover:bg-surface-hover border border-line/80 disabled:opacity-45 disabled:pointer-events-none transition-all active:scale-95"
           aria-label="Go to previous page"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -156,7 +156,7 @@ export default function ProblemPagination({
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
-          className="h-8 px-1.5 sm:px-2 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 px-1.5 sm:px-2 inline-flex items-center gap-1 rounded-lg text-xs font-mono text-text-secondary hover:text-text bg-surface-2/75 hover:bg-surface-hover border border-line/80 disabled:opacity-45 disabled:pointer-events-none transition-all active:scale-95"
           aria-label="Go to next page"
         >
           <span className="hidden xl:inline">Next</span>
@@ -168,7 +168,7 @@ export default function ProblemPagination({
           type="button"
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage >= totalPages}
-          className="h-8 w-7 sm:w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text hover:bg-surface-2 border border-transparent hover:border-line disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-95"
+          className="h-8 w-7 sm:w-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text bg-surface-2/75 hover:bg-surface-hover border border-line/80 disabled:opacity-45 disabled:pointer-events-none transition-all active:scale-95"
           title="Last page"
           aria-label="Go to last page"
         >

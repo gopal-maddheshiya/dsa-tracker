@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSummary, getAdvanced } from '../api/analytics.api.js';
+import { animateStaggerReveal } from '../lib/motion.js';
 
 function sanitizePlatformHandle(raw, domainPattern) {
   if (!raw || typeof raw !== 'string') return '';
@@ -48,6 +49,15 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
   const feedbackTimerRef = useRef(null);
+  const profileRef = useRef(null);
+
+  useEffect(() => {
+    return animateStaggerReveal(profileRef.current, '[data-gsap-profile-section]', {
+      y: 12,
+      duration: 0.32,
+      stagger: 0.05,
+    });
+  }, []);
 
   // Quick stats state
   const [stats, setStats] = useState({
@@ -187,7 +197,7 @@ export default function ProfilePage() {
   })();
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+    <div ref={profileRef} className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4">
         <div>
@@ -206,7 +216,7 @@ export default function ProfilePage() {
           <button
             type="button"
             onClick={handleToggleEdit}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium rounded-xl bg-surface border border-line text-text-secondary hover:text-text hover:bg-surface-hover transition-all active:scale-95 shadow-xs"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium rounded-xl bg-surface-2 border border-line text-text hover:bg-surface-hover transition-all active:scale-95 shadow-xs"
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>{isEditing ? 'Cancel Editing' : 'Edit Profile'}</span>
@@ -251,7 +261,7 @@ export default function ProfilePage() {
       )}
 
       {/* 1. Identity & Portfolio Hero Banner */}
-      <div className="p-5 sm:p-7 rounded-2xl bg-surface border border-line shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 relative overflow-hidden">
+      <div data-gsap-profile-section className="p-5 sm:p-7 rounded-2xl bg-surface border border-line shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 relative overflow-hidden">
         <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0 flex-1">
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-[#ed8641] to-[#f97316] text-white font-bold flex items-center justify-center text-2xl sm:text-3xl font-mono ring-1 ring-white/20 shrink-0">
             {displayInitial}
@@ -302,7 +312,7 @@ export default function ProfilePage() {
       </div>
 
       {/* 2. Quick Practice KPI Badges */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div data-gsap-profile-section className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex flex-col justify-between">
           <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5">
             <Award className="w-3.5 h-3.5 text-accent" />
@@ -507,7 +517,7 @@ export default function ProfilePage() {
         </div>
       ) : (
         /* 4. Portfolio Handles Display & Links */
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div data-gsap-profile-section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {/* LeetCode Card */}
           {(() => {
             const cleanLc = sanitizePlatformHandle(

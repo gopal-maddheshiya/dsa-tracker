@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import LogoMark from '../common/LogoMark';
+import { animateStaggerReveal } from '../../lib/motion.js';
 
 /**
  * Curated developer mindsets & DSA practice slogans.
@@ -79,8 +80,19 @@ export default function AuthShell({
   subtitle,
   sideShowcase = null,
 }) {
+  const shellRef = useRef(null);
+
+  useEffect(() => {
+    return animateStaggerReveal(shellRef.current, '[data-gsap-auth]', {
+      y: 14,
+      duration: 0.42,
+      stagger: 0.08,
+    });
+  }, []);
+
   return (
     <div
+      ref={shellRef}
       style={DARK_AUTH_TOKENS}
       className="dark min-h-screen lg:min-h-screen lg:overflow-y-auto bg-[#09090d] text-zinc-100 flex flex-col justify-between selection:bg-orange-500/30 selection:text-orange-200 relative font-sans"
     >
@@ -126,12 +138,12 @@ export default function AuthShell({
           /* --- 2-COLUMN SPLIT (Showcase Left + Glowing Card Right) --- */
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-8 xl:gap-14">
             {/* Left Column: Product Value Showcase floating over desk */}
-            <div className="hidden lg:flex lg:col-span-7 xl:col-span-7 h-full flex-col justify-start pr-2 xl:pr-6">
+            <div data-gsap-auth className="hidden lg:flex lg:col-span-7 xl:col-span-7 h-full flex-col justify-start pr-2 xl:pr-6">
               {sideShowcase}
             </div>
 
             {/* Right Column / Mobile Center: Glowing Frosted Glass Auth Card */}
-            <div className="lg:col-span-5 xl:col-span-5 w-full flex flex-col items-center justify-center">
+            <div data-gsap-auth className="lg:col-span-5 xl:col-span-5 w-full flex flex-col items-center justify-center">
               {/* Pure Glassmorphic Auth Card */}
               <div className="relative w-full max-w-[420px]">
                 {/* Subtle soft ambient depth */}
@@ -172,7 +184,7 @@ export default function AuthShell({
           </div>
         ) : (
           /* --- SINGLE-COLUMN CENTERED (For Signup / Password Reset) --- */
-          <div className="w-full max-w-[420px] flex flex-col items-center">
+          <div data-gsap-auth className="w-full max-w-[420px] flex flex-col items-center">
             <div className="relative w-full">
               <div className="absolute -inset-1 rounded-[26px] bg-gradient-to-tr from-white/[0.04] via-amber-500/10 to-transparent blur-xl opacity-60 pointer-events-none" />
               <div className="relative w-full bg-black/40 backdrop-blur-2xl border border-white/[0.13] hover:border-white/[0.2] rounded-2xl sm:rounded-3xl p-6 sm:p-7 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_24px_60px_rgba(0,0,0,0.7)] text-zinc-100 overflow-hidden transition-all">

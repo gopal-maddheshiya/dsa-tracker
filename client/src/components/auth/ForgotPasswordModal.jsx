@@ -4,6 +4,7 @@ import { authApi } from '../../api/auth.api';
 import FormAlert from '../common/FormAlert';
 import { KeyRound, Mail, ArrowRight, CheckCircle2, Loader2, X } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { animateDialogEntrance } from '../../lib/motion.js';
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 
@@ -27,15 +28,16 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
     }
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const cancelAnim = animateDialogEntrance(modalRef.current);
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         onClose();
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      cancelAnim();
       document.body.style.overflow = originalOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
