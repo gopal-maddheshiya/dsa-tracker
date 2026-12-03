@@ -6,8 +6,10 @@ const {
   getHeatmap,
   getRevisionQueue,
   getAdvancedAnalytics,
+  getAiInsights,
 } = require('../controllers/analytics.controller');
 const { requireAuth } = require('../middleware/auth.middleware');
+const { aiLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
@@ -20,5 +22,6 @@ router.get('/trend', getTrend);
 router.get('/heatmap', getHeatmap);
 router.get('/revision-queue', getRevisionQueue);
 router.get('/advanced', getAdvancedAnalytics);
+router.post('/ai-insights', aiLimiter, getAiInsights);
 
 module.exports = router;

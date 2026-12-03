@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Mail,
   Calendar,
-  Briefcase,
+  Clock,
   Code2,
   ExternalLink,
   Edit3,
@@ -12,10 +12,11 @@ import {
   Save,
   Loader2,
   Award,
-  Zap,
   Flame,
   Target,
   Settings as SettingsIcon,
+  Plus,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSummary, getAdvanced } from '../api/analytics.api.js';
@@ -54,12 +55,12 @@ export default function ProfilePage() {
   useEffect(() => {
     return animateStaggerReveal(profileRef.current, '[data-gsap-profile-section]', {
       y: 12,
-      duration: 0.32,
-      stagger: 0.05,
+      duration: 0.3,
+      stagger: 0.045,
     });
   }, []);
 
-  // Quick stats state
+  // Practice telemetry snapshot
   const [stats, setStats] = useState({
     solvedProblemsCount: 0,
     totalAttempted: 0,
@@ -127,7 +128,6 @@ export default function ProfilePage() {
     setGithubHandle(user.githubHandle || '');
   }, [user]);
 
-  // Sync state if user context updates
   useEffect(() => {
     resetFormFromUser();
   }, [resetFormFromUser]);
@@ -182,13 +182,13 @@ export default function ProfilePage() {
     }
   };
 
-  const displayInitial = (user?.name || 'A').charAt(0).toUpperCase();
+  const displayInitial = (user?.name || 'D').charAt(0).toUpperCase();
 
   const formattedJoinedDate = (() => {
     if (!user?.createdAt) return 'Active Member';
     try {
       return new Date(user.createdAt).toLocaleDateString('en-US', {
-        month: 'long',
+        month: 'short',
         year: 'numeric',
       });
     } catch {
@@ -196,37 +196,81 @@ export default function ProfilePage() {
     }
   })();
 
+  const cleanLc = sanitizePlatformHandle(user?.leetcodeHandle, /leetcode\.com\/(?:u\/)?([^/?#]+)/i);
+  const cleanCf = sanitizePlatformHandle(user?.codeforcesHandle, /codeforces\.com\/profile\/([^/?#]+)/i);
+  const cleanGh = sanitizePlatformHandle(user?.githubHandle, /github\.com\/([^/?#]+)/i);
+
+  const platformProfiles = [
+    {
+      id: 'leetcode',
+      code: 'LC',
+      name: 'LeetCode',
+      handle: cleanLc,
+      url: cleanLc ? `https://leetcode.com/u/${encodeURIComponent(cleanLc)}` : '',
+      tone: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+    },
+    {
+      id: 'codeforces',
+      code: 'CF',
+      name: 'Codeforces',
+      handle: cleanCf,
+      url: cleanCf ? `https://codeforces.com/profile/${encodeURIComponent(cleanCf)}` : '',
+      tone: 'text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
+    },
+    {
+      id: 'github',
+      code: 'GH',
+      name: 'GitHub',
+      handle: cleanGh,
+      url: cleanGh ? `https://github.com/${encodeURIComponent(cleanGh)}` : '',
+      tone: 'text-text bg-surface-2 border-line',
+    },
+  ];
+
   return (
-    <div ref={profileRef} className="space-y-6 max-w-5xl mx-auto pb-12">
+    <div ref={profileRef} className="space-y-6 max-w-4xl mx-auto pb-16">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4">
         <div>
-          <span className="text-[10px] font-mono text-muted uppercase tracking-wider block mb-1">
-            Developer Portfolio
+          <span className="text-[11px] font-mono font-semibold text-accent uppercase tracking-wider block mb-1">
+            Account Identity
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-text tracking-tight">
-            User Profile
+            Profile
           </h1>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Manage your public coding identity, target goals, and programming background.
+          <p className="text-xs sm:text-sm text-text-secondary mt-0.5">
+            Your coding identity, practice milestones, and linked handles.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleToggleEdit}
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium rounded-xl bg-surface-2 border border-line text-text hover:bg-surface-hover transition-all active:scale-95 shadow-xs"
+            className={`h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold rounded-xl transition-all active:scale-95 cursor-pointer ${
+              isEditing
+                ? 'bg-surface-2 hover:bg-surface-hover border border-line text-text'
+                : 'bg-accent hover:bg-accent-hover text-white shadow-xs'
+            }`}
           >
-            <Edit3 className="w-3.5 h-3.5" />
-            <span>{isEditing ? 'Cancel Editing' : 'Edit Profile'}</span>
+            {isEditing ? (
+              <>
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel</span>
+              </>
+            ) : (
+              <>
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Profile</span>
+              </>
+            )}
           </button>
 
           <Link
             to="/settings"
-            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium rounded-xl bg-accent text-white hover:bg-accent-hover transition-all active:scale-95 shadow-xs"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium rounded-xl bg-surface-2 hover:bg-surface-hover border border-line text-text transition-all active:scale-95"
           >
-            <SettingsIcon className="w-3.5 h-3.5" />
+            <SettingsIcon className="w-3.5 h-3.5 text-muted" />
             <span>Settings</span>
           </Link>
         </div>
@@ -236,10 +280,11 @@ export default function ProfilePage() {
       {feedback.message && (
         <div
           role="status"
-          className={`p-3.5 rounded-xl border flex items-center gap-2.5 text-xs animate-fade-in ${feedback.type === 'success'
+          className={`p-3.5 rounded-xl border flex items-center gap-2.5 text-xs animate-fade-in ${
+            feedback.type === 'success'
               ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400'
               : 'bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400'
-            }`}
+          }`}
         >
           {feedback.type === 'success' ? (
             <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -260,117 +305,61 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* 1. Identity & Portfolio Hero Banner */}
-      <div data-gsap-profile-section className="p-5 sm:p-7 rounded-2xl bg-surface border border-line shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 relative overflow-hidden">
-        <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0 flex-1">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-[#ed8641] to-[#f97316] text-white font-bold flex items-center justify-center text-2xl sm:text-3xl font-mono ring-1 ring-white/20 shrink-0">
-            {displayInitial}
-          </div>
+      {/* 1. Clean Identity Card */}
+      <div
+        data-gsap-profile-section
+        className="p-5 sm:p-6 rounded-2xl specular-card flex flex-col sm:flex-row sm:items-center gap-5"
+      >
+        <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-2xl bg-gradient-to-br from-accent to-accent-hover text-white font-bold flex items-center justify-center text-2xl sm:text-[28px] font-mono shadow-xs shrink-0 select-none">
+          {displayInitial}
+        </div>
 
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-xl sm:text-2xl font-bold text-text tracking-tight break-words">
-                {user?.name}
-              </h2>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
-                Verified Dev
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-bold text-text tracking-tight break-words">
+              {user?.name}
+            </h2>
+            {user?.preferredLanguage && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-surface-2 text-text-secondary border border-line">
+                <Code2 className="w-3 h-3 text-accent shrink-0" />
+                <span>{user.preferredLanguage}</span>
               </span>
-            </div>
-
-            <div className="flex items-center gap-x-3 gap-y-1 text-xs text-text-secondary flex-wrap">
-              <span className="flex items-center gap-1.5 font-mono min-w-0 max-w-full">
-                <Mail className="w-3.5 h-3.5 text-muted shrink-0" />
-                <span className="truncate">{user?.email}</span>
-              </span>
-              <span className="hidden sm:inline text-muted" aria-hidden="true">•</span>
-              <span className="flex items-center gap-1.5 font-mono shrink-0">
-                <Calendar className="w-3.5 h-3.5 text-muted shrink-0" />
-                <span>Joined {formattedJoinedDate}</span>
-              </span>
-            </div>
-
-            {user?.bio && (
-              <p className="text-xs text-text-secondary pt-1 italic line-clamp-2">
-                “{user.bio}”
-              </p>
             )}
           </div>
-        </div>
 
-        {/* Target and Language Chips */}
-        <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 shrink-0 min-w-0">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-xs font-medium text-text max-w-full">
-            <Target className="w-3.5 h-3.5 text-accent shrink-0" />
-            <span className="truncate">{user?.targetRole || 'Software Engineer'}</span>
-          </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2 border border-line text-xs font-mono text-text-secondary max-w-full">
-            <Code2 className="w-3.5 h-3.5 text-accent-secondary shrink-0" />
-            <span className="truncate">Primary: {user?.preferredLanguage || 'C++'}</span>
-          </div>
-        </div>
-      </div>
+          {user?.bio && (
+            <p className="text-xs sm:text-[13px] text-text-secondary leading-relaxed">
+              {user.bio}
+            </p>
+          )}
 
-      {/* 2. Quick Practice KPI Badges */}
-      <div data-gsap-profile-section className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5">
-            <Award className="w-3.5 h-3.5 text-accent" />
-            <span>Solved Problems</span>
-          </span>
-          <div className="text-2xl font-mono font-bold text-text mt-2 tabular-nums">
-            {stats.loading || stats.error ? '—' : stats.solvedProblemsCount}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs text-muted">
+            {user?.targetRole && (
+              <span className="inline-flex items-center gap-1.5 text-text-secondary font-medium">
+                <Target className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span>{user.targetRole}</span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5 font-mono min-w-0">
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{user?.email}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-mono shrink-0">
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>Joined {formattedJoinedDate}</span>
+            </span>
           </div>
-          <span className="text-[10px] text-muted font-mono mt-0.5">
-            of {stats.loading || stats.error ? '—' : stats.totalProblems} tracked
-          </span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Current Streak</span>
-          </span>
-          <div className="text-2xl font-mono font-bold text-text mt-2 flex items-center gap-1.5 tabular-nums">
-            <span>{stats.loading || stats.error ? '—' : stats.currentStreak}</span>
-            <Flame className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
-          </div>
-          <span className="text-[10px] text-muted font-mono mt-0.5">consecutive days</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5">
-            <Target className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Practice Sessions</span>
-          </span>
-          <div className="text-2xl font-mono font-bold text-text mt-2 tabular-nums">
-            {stats.loading || stats.error ? '—' : stats.totalAttempted}
-          </div>
-          <span className="text-[10px] text-muted font-mono mt-0.5">logged attempts</span>
-        </div>
-
-        <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5">
-            <Briefcase className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>Deliberate Practice</span>
-          </span>
-          <div className="text-2xl font-mono font-bold text-text mt-2 tabular-nums">
-            {stats.loading || stats.error ? '—' : `${stats.totalHours}h`}
-          </div>
-          <span className="text-[10px] text-muted font-mono mt-0.5">coding time invested</span>
         </div>
       </div>
 
-      {/* 3. Interactive Edit Form (Toggleable or Full View) */}
-      {isEditing ? (
-        <div className="p-5 sm:p-7 rounded-2xl bg-surface border border-line shadow-elevated">
-          <div className="flex items-center justify-between border-b border-line pb-4 mb-5">
-            <div>
-              <h3 className="text-base font-bold text-text">Edit Profile Details</h3>
-              <p className="text-xs text-text-secondary">
-                Update public identity, handles, and target role settings.
-              </p>
-            </div>
+      {/* 2. Collapsible Edit Form (shown smoothly when editing without hiding stats/handles) */}
+      {isEditing && (
+        <div className="p-5 sm:p-6 rounded-2xl specular-card border-t-2 border-t-accent/75 animate-fade-in">
+          <div className="border-b border-line pb-3.5 mb-4">
+            <h3 className="text-sm sm:text-base font-bold text-text">Edit Profile</h3>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Update your name, role goal, primary language, and platform handles.
+            </p>
           </div>
 
           <form onSubmit={handleSave} className="space-y-4">
@@ -392,14 +381,14 @@ export default function ProfilePage() {
 
               <div>
                 <label htmlFor="profile-role-input" className="block text-xs font-medium text-text-secondary mb-1.5">
-                  Target Role / Career Goal
+                  Target Role / Goal
                 </label>
                 <input
                   id="profile-role-input"
                   type="text"
                   value={targetRole}
                   onChange={(e) => setTargetRole(e.target.value)}
-                  placeholder="e.g. SDE-1 @ FAANG, Backend Specialist"
+                  placeholder="e.g. SDE-1 @ FAANG"
                   className="w-full h-10 px-3.5 rounded-xl bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
                 />
               </div>
@@ -408,7 +397,7 @@ export default function ProfilePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="profile-lang-select" className="block text-xs font-medium text-text-secondary mb-1.5">
-                  Primary Coding Language
+                  Primary Language
                 </label>
                 <select
                   id="profile-lang-select"
@@ -428,74 +417,73 @@ export default function ProfilePage() {
 
               <div>
                 <label htmlFor="profile-bio-input" className="block text-xs font-medium text-text-secondary mb-1.5">
-                  Bio / Motivation Headline
+                  Short Bio
                 </label>
                 <input
                   id="profile-bio-input"
                   type="text"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="e.g. Solving 2 problems daily until top tech offer."
+                  placeholder="e.g. Practicing DP and Graphs daily."
                   className="w-full h-10 px-3.5 rounded-xl bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
                 />
               </div>
             </div>
 
-            {/* Coding Profile Handles */}
             <div className="pt-2 border-t border-line/60">
-              <span className="text-xs font-semibold text-text block mb-3">
+              <span className="text-xs font-semibold text-text block mb-2.5">
                 Coding Platform Handles
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
                   <label htmlFor="profile-lc-input" className="block text-[11px] font-mono text-muted mb-1">
-                    LeetCode Username
+                    LeetCode
                   </label>
                   <input
                     id="profile-lc-input"
                     type="text"
                     value={leetcodeHandle}
                     onChange={(e) => setLeetcodeHandle(e.target.value)}
-                    placeholder="e.g. aditya_codes"
+                    placeholder="username or URL"
                     className="w-full h-9 px-3 rounded-lg bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="profile-cf-input" className="block text-[11px] font-mono text-muted mb-1">
-                    Codeforces Handle
+                    Codeforces
                   </label>
                   <input
                     id="profile-cf-input"
                     type="text"
                     value={codeforcesHandle}
                     onChange={(e) => setCodeforcesHandle(e.target.value)}
-                    placeholder="e.g. tourist"
+                    placeholder="handle or URL"
                     className="w-full h-9 px-3 rounded-lg bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="profile-gh-input" className="block text-[11px] font-mono text-muted mb-1">
-                    GitHub Username
+                    GitHub
                   </label>
                   <input
                     id="profile-gh-input"
                     type="text"
                     value={githubHandle}
                     onChange={(e) => setGithubHandle(e.target.value)}
-                    placeholder="e.g. adityaverma"
+                    placeholder="username or URL"
                     className="w-full h-9 px-3 rounded-lg bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={handleToggleEdit}
-                className="px-4 py-2 rounded-xl text-xs font-medium text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-medium text-text-secondary hover:text-text bg-surface-2 hover:bg-surface-hover border border-line transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -503,7 +491,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 inline-flex items-center gap-2 rounded-xl text-xs font-semibold text-white bg-accent hover:bg-accent-hover transition-all active:scale-95 disabled:opacity-50 shadow-xs"
+                className="px-5 py-2 inline-flex items-center gap-2 rounded-xl text-xs font-semibold text-white bg-accent hover:bg-accent-hover transition-all active:scale-95 disabled:opacity-55 shadow-xs cursor-pointer"
               >
                 {saving ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -515,115 +503,135 @@ export default function ProfilePage() {
             </div>
           </form>
         </div>
-      ) : (
-        /* 4. Portfolio Handles Display & Links */
-        <div data-gsap-profile-section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* LeetCode Card */}
-          {(() => {
-            const cleanLc = sanitizePlatformHandle(
-              user?.leetcodeHandle,
-              /leetcode\.com\/(?:u\/)?([^/?#]+)/i
-            );
-            return (
-              <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex items-center justify-between group hover:border-amber-500/40 transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center font-bold font-mono text-xs shrink-0">
-                    LC
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-semibold text-text block">LeetCode</span>
-                    <span className="text-[11px] font-mono text-text-secondary truncate block">
-                      {cleanLc || 'Not linked'}
-                    </span>
-                  </div>
-                </div>
-                {cleanLc && (
-                  <a
-                    href={`https://leetcode.com/u/${encodeURIComponent(cleanLc)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-muted hover:text-text p-1.5 rounded-lg hover:bg-surface-2 transition-colors"
-                    title="View LeetCode Profile"
-                    aria-label="View LeetCode Profile"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* Codeforces Card */}
-          {(() => {
-            const cleanCf = sanitizePlatformHandle(
-              user?.codeforcesHandle,
-              /codeforces\.com\/profile\/([^/?#]+)/i
-            );
-            return (
-              <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex items-center justify-between group hover:border-cyan-500/40 transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/20 flex items-center justify-center font-bold font-mono text-xs shrink-0">
-                    CF
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-semibold text-text block">Codeforces</span>
-                    <span className="text-[11px] font-mono text-text-secondary truncate block">
-                      {cleanCf || 'Not linked'}
-                    </span>
-                  </div>
-                </div>
-                {cleanCf && (
-                  <a
-                    href={`https://codeforces.com/profile/${encodeURIComponent(cleanCf)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-muted hover:text-text p-1.5 rounded-lg hover:bg-surface-2 transition-colors"
-                    title="View Codeforces Profile"
-                    aria-label="View Codeforces Profile"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* GitHub Card */}
-          {(() => {
-            const cleanGh = sanitizePlatformHandle(
-              user?.githubHandle,
-              /github\.com\/([^/?#]+)/i
-            );
-            return (
-              <div className="p-4 rounded-xl bg-surface border border-line shadow-subtle flex items-center justify-between group hover:border-purple-500/40 transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center font-bold font-mono text-xs shrink-0">
-                    GH
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-semibold text-text block">GitHub</span>
-                    <span className="text-[11px] font-mono text-text-secondary truncate block">
-                      {cleanGh || 'Not linked'}
-                    </span>
-                  </div>
-                </div>
-                {cleanGh && (
-                  <a
-                    href={`https://github.com/${encodeURIComponent(cleanGh)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-muted hover:text-text p-1.5 rounded-lg hover:bg-surface-2 transition-colors"
-                    title="View GitHub Profile"
-                    aria-label="View GitHub Profile"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-                )}
-              </div>
-            );
-          })()}
-        </div>
       )}
+
+      {/* 3. Unified 4-Stat Hairline Strip */}
+      <div
+        data-gsap-profile-section
+        className="rounded-2xl specular-card overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-line/60"
+      >
+        <Link
+          to="/problems?status=solved"
+          className="p-4 sm:p-5 hover:bg-surface-2/50 transition-colors flex flex-col justify-between group border-r border-line/60 sm:border-r-0"
+        >
+          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5 group-hover:text-text transition-colors">
+            <Award className="w-3.5 h-3.5 text-accent shrink-0" />
+            <span>Solved Problems</span>
+          </span>
+          <div className="text-2xl font-mono font-bold text-text mt-2 tabular-nums">
+            {stats.loading || stats.error ? '—' : stats.solvedProblemsCount}
+          </div>
+          <span className="text-[10.5px] text-muted font-mono mt-0.5">
+            of {stats.loading || stats.error ? '—' : stats.totalProblems} tracked
+          </span>
+        </Link>
+
+        <div className="p-4 sm:p-5 flex flex-col justify-between">
+          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5">
+            <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span>Current Streak</span>
+          </span>
+          <div className="text-2xl font-mono font-bold text-text mt-2 tabular-nums">
+            {stats.loading || stats.error ? '—' : `${stats.currentStreak}d`}
+          </div>
+          <span className="text-[10.5px] text-muted font-mono mt-0.5">consecutive days</span>
+        </div>
+
+        <Link
+          to="/analytics"
+          className="p-4 sm:p-5 hover:bg-surface-2/50 transition-colors flex flex-col justify-between group border-r border-line/60 sm:border-r-0"
+        >
+          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5 group-hover:text-text transition-colors">
+            <Target className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span>Practice Logs</span>
+          </span>
+          <div className="text-2xl font-mono font-bold text-text mt-2 tabular-nums">
+            {stats.loading || stats.error ? '—' : stats.totalAttempted}
+          </div>
+          <span className="text-[10.5px] text-muted font-mono mt-0.5">recorded attempts</span>
+        </Link>
+
+        <Link
+          to="/analytics"
+          className="p-4 sm:p-5 hover:bg-surface-2/50 transition-colors flex flex-col justify-between group"
+        >
+          <span className="text-[11px] font-medium text-text-secondary flex items-center gap-1.5 group-hover:text-text transition-colors">
+            <Clock className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+            <span>Focus Time</span>
+          </span>
+          <div className="text-2xl font-mono font-bold text-text mt-2 tabular-nums">
+            {stats.loading || stats.error ? '—' : `${stats.totalHours}h`}
+          </div>
+          <span className="text-[10.5px] text-muted font-mono mt-0.5">coding time logged</span>
+        </Link>
+      </div>
+
+      {/* 4. Connected Coding Profiles Card */}
+      <div data-gsap-profile-section className="rounded-2xl specular-card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-line/60 flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs sm:text-sm font-bold text-text">Connected Coding Profiles</h3>
+            <p className="text-[11px] text-text-secondary">
+              Quick links to your external practice & GitHub profiles.
+            </p>
+          </div>
+          {!isEditing && (
+            <button
+              type="button"
+              onClick={handleToggleEdit}
+              className="text-[11px] font-mono font-medium text-accent hover:underline cursor-pointer shrink-0"
+            >
+              Manage
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-line/60">
+          {platformProfiles.map((p) => (
+            <div
+              key={p.id}
+              className="p-4 sm:px-5 flex items-center justify-between gap-3 hover:bg-surface-2/40 transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center font-mono font-bold text-xs shrink-0 ${p.tone}`}
+                >
+                  {p.code}
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold text-text block">{p.name}</span>
+                  <span className="text-[11px] font-mono text-text-secondary truncate block">
+                    {p.handle ? `@${p.handle}` : 'Not linked'}
+                  </span>
+                </div>
+              </div>
+
+              {p.url ? (
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-2 rounded-lg text-muted hover:text-text hover:bg-surface-2 border border-transparent hover:border-line transition-all shrink-0"
+                  title={`View ${p.name} profile`}
+                  aria-label={`View ${p.name} profile`}
+                >
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleToggleEdit}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono text-accent hover:bg-accent/10 transition-colors cursor-pointer shrink-0"
+                  title={`Link ${p.name} handle`}
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add</span>
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

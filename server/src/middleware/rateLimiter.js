@@ -79,8 +79,16 @@ const metadataLimiter = createRateLimiter({
   message: 'Too many metadata fetch attempts. Please wait a few minutes before trying again.',
 });
 
+// Rate limiter for AI coaching generation (15 requests / 10 mins)
+const aiLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 15,
+  message: 'Too many AI insight requests. Please wait a few minutes before refreshing again.',
+});
+
 module.exports = {
   createRateLimiter,
   authLimiter,
   metadataLimiter,
+  aiLimiter,
 };

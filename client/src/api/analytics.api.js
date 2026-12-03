@@ -65,6 +65,17 @@ export const analyticsApi = {
       params: { tz: getClientTimeZone(), ...params },
     });
   },
+
+  /**
+   * Generate Gemini AI study coach insights for the selected scope
+   * @param {Object} [payload] - { scope?: '30d' | '90d' | 'all', refresh?: boolean }
+   */
+  getAiInsights: (payload = {}) => {
+    return apiClient.post('/analytics/ai-insights', {
+      tz: getClientTimeZone(),
+      ...payload,
+    });
+  },
 };
 
 // Named function exports for direct destructuring
@@ -74,5 +85,6 @@ export const getTrend = analyticsApi.getTrend;
 export const getHeatmap = analyticsApi.getHeatmap;
 export const getRevisionQueue = analyticsApi.getRevisionQueue;
 export const getAdvanced = analyticsApi.getAdvanced;
+export const getAiInsights = analyticsApi.getAiInsights;
 
 export default analyticsApi;

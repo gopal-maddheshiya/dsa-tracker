@@ -442,7 +442,32 @@ async function runAnalyticsTests() {
     const emptyAdv = (await (await authFetch(`${baseUrl}/api/analytics/advanced?scope=all`, {}, tokenC)).json()).data;
     assert.strictEqual(emptyAdv.timeStats.fastestSolveMinutes, null, 'Empty user fastestSolveMinutes must be null');
     assert.strictEqual(emptyAdv.rhythmMetrics.peakProductivityDay, null, 'Empty user peakProductivityDay must be null');
-    console.log('✓ 37. Distinct solvedProblemsCount, attemptTrend, aggressive reviewPreset intervals, and zero-data nulls verified');
+
+    // 38. Extended advanced analytics fields + AI Insights endpoint + isolation
+    assert.ok(advDataA.difficultyBreakdown && advDataA.difficultyBreakdown.Easy, 'Should include difficultyBreakdown');
+    assert.ok(advDataA.approachBreakdown && typeof advDataA.approachBreakdown.totalCoded === 'number', 'Should include approachBreakdown');
+    assert.ok(Array.isArray(advDataA.weeklyTrend), 'Should include scoped weeklyTrend');
+
+    const aiResA = await authFetch(
+      `${baseUrl}/api/analytics/ai-insights`,
+      { method: 'POST', body: JSON.stringify({ scope: 'all', tz: 'Asia/Kolkata' }) },
+      tokenA
+    );
+    assert.strictEqual(aiResA.status, 200, 'AI insights endpoint should return 200');
+    const aiDataA = (await aiResA.json()).data;
+    assert.ok(aiDataA.readinessTier && aiDataA.verdict, 'AI insights must return readinessTier and verdict');
+    assert.ok(Array.isArray(aiDataA.bottlenecks) && Array.isArray(aiDataA.studyPlan), 'AI insights must return bottlenecks and studyPlan');
+    assert.strictEqual(aiDataA.source, 'deterministic', 'In NODE_ENV=test AI insights must use deterministic fallback');
+
+    const emptyAiRes = await authFetch(
+      `${baseUrl}/api/analytics/ai-insights`,
+      { method: 'POST', body: JSON.stringify({ scope: '30d' }) },
+      tokenC
+    );
+    assert.strictEqual(emptyAiRes.status, 200);
+    const emptyAiData = (await emptyAiRes.json()).data;
+    assert.strictEqual(emptyAiData.readinessTier, 'Getting Started');
+    console.log('✓ 37–38. Distinct solvedProblemsCount, extended breakdown, AI insights fallback & isolation verified');
 
     console.log('--- All 36 Phase 7 Analytics Engine Tests Passed Successfully ---');
   } finally {

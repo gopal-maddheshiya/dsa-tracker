@@ -3,6 +3,7 @@ const Problem = require('../models/Problem');
 const Attempt = require('../models/Attempt');
 const User = require('../models/User');
 const { calculatePriorityScore } = require('../utils/priorityScore');
+const { generateAnalyticsAiInsights } = require('../services/aiInsightsService');
 
 function resolveTimeZone(rawTz) {
   if (rawTz && typeof rawTz === 'string') {
@@ -440,10 +441,435 @@ const getRevisionQueue = async (req, res, next) => {
   }
 };
 
+function getWeekStartInTimeZone(date, timeZone = 'UTC') {
+  const localDateStr = formatDateInTimeZone(date, timeZone);
+  const utcMidnight = Date.parse(`${localDateStr}T00:00:00.000Z`);
+  const day = new Date(utcMidnight).getUTCDay();
+  const offsetToMonday = day === 0 ? 6 : day - 1;
+  return new Date(utcMidnight - offsetToMonday * 86400000).toISOString().slice(0, 10);
+}
+
 /**
- * @desc    Get in-depth analytics not shown on the main dashboard:
- *          speed/time-to-solve, platform distribution, first-try accuracy,
- *          day-of-week productivity rhythm, retention rate, and comprehensive topic mastery.
+ * Shared computation helper for both GET /api/analytics/advanced and POST /api/analytics/ai-insights.
+ */
+async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezone = 'UTC' }) {
+  let dateMatch = {};
+  if (scope === '30d') {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    dateMatch = { attemptedAt: { $gte: d } };
+  } else if (scope === '90d') {
+    const d = new Date();
+    d.setDate(d.getDate() - 90);
+    dateMatch = { attemptedAt: { $gte: d } };
+  }
+
+  // 1. Fetch user problems with basic info
+  const problems = await Problem.find({ userId }).lean();
+  const problemMap = new Map();
+  problems.forEach((p) => problemMap.set(p._id.toString(), p));
+
+  // 2. Fetch attempts in scope
+  const attempts = await Attempt.find({ userId, ...dateMatch }).sort({ attemptedAt: 1 }).lean();
+
+  // 3. Time-to-solve stats
+  const attemptsWithTime = attempts.filter((a) => typeof a.timeTakenMinutes === 'number' && a.timeTakenMinutes > 0);
+  const totalTimeMinutes = attemptsWithTime.reduce((sum, a) => sum + a.timeTakenMinutes, 0);
+  const avgTimeMinutes = attemptsWithTime.length > 0 ? Math.round(totalTimeMinutes / attemptsWithTime.length) : 0;
+
+  // Time & solved breakdown by difficulty
+  const diffTimeMap = { easy: [], medium: [], hard: [] };
+  const diffTracked = { easy: 0, medium: 0, hard: 0 };
+  const diffSolvedIds = { easy: new Set(), medium: new Set(), hard: new Set() };
+  problems.forEach((p) => {
+    const d = (p.difficulty || '').toLowerCase();
+    if (d in diffTracked) diffTracked[d] += 1;
+  });
+
+  const solvedWithTime = attemptsWithTime.filter((a) => a.status === 'solved');
+  solvedWithTime.forEach((a) => {
+    const p = problemMap.get(a.problemId?.toString());
+    if (p && p.difficulty && diffTimeMap[p.difficulty.toLowerCase()]) {
+      diffTimeMap[p.difficulty.toLowerCase()].push(a.timeTakenMinutes);
+    }
+  });
+
+  attempts.forEach((a) => {
+    if (a.status !== 'solved') return;
+    const pid = a.problemId?.toString();
+    const p = problemMap.get(pid);
+    const d = (p?.difficulty || '').toLowerCase();
+    if (pid && d in diffSolvedIds) {
+      diffSolvedIds[d].add(pid);
+    }
+  });
+
+  const avgTimeByDifficulty = {
+    easy: diffTimeMap.easy.length > 0 ? Math.round(diffTimeMap.easy.reduce((s, v) => s + v, 0) / diffTimeMap.easy.length) : 0,
+    medium: diffTimeMap.medium.length > 0 ? Math.round(diffTimeMap.medium.reduce((s, v) => s + v, 0) / diffTimeMap.medium.length) : 0,
+    hard: diffTimeMap.hard.length > 0 ? Math.round(diffTimeMap.hard.reduce((s, v) => s + v, 0) / diffTimeMap.hard.length) : 0,
+  };
+
+  const fastestSolveMinutes = solvedWithTime.length > 0 ? Math.min(...solvedWithTime.map((a) => a.timeTakenMinutes)) : null;
+
+  const difficultyBreakdown = {
+    Easy: {
+      tracked: diffTracked.easy,
+      solved: Math.min(diffSolvedIds.easy.size, diffTracked.easy),
+      avgMinutes: avgTimeByDifficulty.easy,
+      targetMinutes: 15,
+    },
+    Medium: {
+      tracked: diffTracked.medium,
+      solved: Math.min(diffSolvedIds.medium.size, diffTracked.medium),
+      avgMinutes: avgTimeByDifficulty.medium,
+      targetMinutes: 30,
+    },
+    Hard: {
+      tracked: diffTracked.hard,
+      solved: Math.min(diffSolvedIds.hard.size, diffTracked.hard),
+      avgMinutes: avgTimeByDifficulty.hard,
+      targetMinutes: 50,
+    },
+  };
+
+  // Approach quality breakdown (only coded attempts or explicit non-default approach selections)
+  const approachCounts = { optimal: 0, better: 0, brute_force: 0, other: 0 };
+  let totalCoded = 0;
+  attempts.forEach((a) => {
+    const hasCode = typeof a.code === 'string' && a.code.trim().length > 0;
+    const app = (a.approach || 'optimal').toLowerCase();
+    if (hasCode || (a.approach && app !== 'optimal')) {
+      totalCoded += 1;
+      if (app in approachCounts) {
+        approachCounts[app] += 1;
+      } else {
+        approachCounts.other += 1;
+      }
+    }
+  });
+
+  // 4. Platform breakdown (scoped to practiced problems in window when scope !== 'all')
+  const platformMap = {};
+  let platformTotal = 0;
+  if (scope === 'all') {
+    problems.forEach((p) => {
+      const plat = (p.platform || 'other').toLowerCase();
+      platformMap[plat] = (platformMap[plat] || 0) + 1;
+      platformTotal += 1;
+    });
+  } else {
+    const scopedProblemIds = new Set(attempts.map((a) => a.problemId?.toString()).filter(Boolean));
+    scopedProblemIds.forEach((pid) => {
+      const p = problemMap.get(pid);
+      if (p) {
+        const plat = (p.platform || 'other').toLowerCase();
+        platformMap[plat] = (platformMap[plat] || 0) + 1;
+        platformTotal += 1;
+      }
+    });
+  }
+
+  const platformDistribution = Object.entries(platformMap)
+    .map(([platform, count]) => ({
+      platform,
+      count,
+      percentage: platformTotal > 0 ? Math.round((count / platformTotal) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  // Scoped weekly progress trend (attempts vs solved attempts per week)
+  const weeklyMap = new Map();
+  attempts.forEach((a) => {
+    if (!a.attemptedAt) return;
+    const weekStart = getWeekStartInTimeZone(new Date(a.attemptedAt), userTimezone);
+    if (!weeklyMap.has(weekStart)) {
+      weeklyMap.set(weekStart, { weekStart, attempts: 0, solved: 0 });
+    }
+    const bucket = weeklyMap.get(weekStart);
+    bucket.attempts += 1;
+    if (a.status === 'solved') {
+      bucket.solved += 1;
+    }
+  });
+  const weeklyTrend = Array.from(weeklyMap.values()).sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+
+  // 5. First-try vs repeat accuracy & recall
+  const problemAttemptsMap = new Map();
+  attempts.forEach((a) => {
+    const pid = a.problemId ? a.problemId.toString() : null;
+    if (!pid) return;
+    if (!problemAttemptsMap.has(pid)) {
+      problemAttemptsMap.set(pid, []);
+    }
+    problemAttemptsMap.get(pid).push(a);
+  });
+
+  let firstTryCount = 0;
+  let repeatSolvedCount = 0;
+  let stillStrugglingCount = 0;
+  const totalAttemptedProblems = problemAttemptsMap.size;
+  let repeatAttemptsTotal = 0;
+  let repeatAttemptsSolved = 0;
+
+  problemAttemptsMap.forEach((pAttempts) => {
+    const first = pAttempts[0];
+    if (first.status === 'solved') {
+      firstTryCount += 1;
+    } else if (pAttempts.some((a) => a.status === 'solved')) {
+      repeatSolvedCount += 1;
+    } else {
+      stillStrugglingCount += 1;
+    }
+
+    if (pAttempts.length > 1) {
+      for (let i = 1; i < pAttempts.length; i++) {
+        repeatAttemptsTotal += 1;
+        if (pAttempts[i].status === 'solved') {
+          repeatAttemptsSolved += 1;
+        }
+      }
+    }
+  });
+
+  const firstTryAccuracyPct = totalAttemptedProblems > 0 ? Math.round((firstTryCount / totalAttemptedProblems) * 100) : 0;
+  const retentionRatePct =
+    repeatAttemptsTotal > 0
+      ? Math.round((repeatAttemptsSolved / repeatAttemptsTotal) * 100)
+      : firstTryAccuracyPct;
+
+  // 6. Day of week productivity rhythm (scoped to selected time range in user timezone)
+  const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: userTimezone,
+    weekday: 'short',
+  });
+  const dayCounts = [0, 0, 0, 0, 0, 0, 0];
+  let weekdayCount = 0;
+  let weekendCount = 0;
+
+  attempts.forEach((a) => {
+    const d = new Date(a.attemptedAt);
+    const shortDay = weekdayFormatter.format(d);
+    const dayIdx = daysOfWeek.indexOf(shortDay);
+    if (dayIdx >= 0) {
+      dayCounts[dayIdx] += 1;
+      if (dayIdx === 0 || dayIdx === 6) {
+        weekendCount += 1;
+      } else {
+        weekdayCount += 1;
+      }
+    }
+  });
+
+  let peakDayIdx = -1;
+  let maxDayCount = 0;
+  dayCounts.forEach((c, idx) => {
+    if (c > maxDayCount) {
+      maxDayCount = c;
+      peakDayIdx = idx;
+    }
+  });
+  const peakDayLabel = peakDayIdx >= 0 ? daysOfWeek[peakDayIdx] : null;
+
+  // Streaks represent all-time consistency and discipline in user timezone
+  let allAttemptsForStreak = attempts;
+  if (scope !== 'all') {
+    allAttemptsForStreak = await Attempt.find({ userId }).select('attemptedAt').lean();
+  }
+
+  const uniqueActiveDates = new Set();
+  allAttemptsForStreak.forEach((a) => {
+    if (a.attemptedAt) {
+      uniqueActiveDates.add(formatDateInTimeZone(new Date(a.attemptedAt), userTimezone));
+    }
+  });
+
+  const sortedDates = Array.from(uniqueActiveDates).sort();
+  let currentStreak = 0;
+  let longestStreak = 0;
+  let tempStreak = 0;
+
+  if (sortedDates.length > 0) {
+    const todayStr = formatDateInTimeZone(new Date(), userTimezone);
+    const todayMidnightUtc = Date.parse(`${todayStr}T00:00:00.000Z`);
+    const yesterdayStr = new Date(todayMidnightUtc - 86400000).toISOString().slice(0, 10);
+
+    for (let i = 0; i < sortedDates.length; i++) {
+      if (i === 0) {
+        tempStreak = 1;
+      } else {
+        const prevMs = Date.parse(`${sortedDates[i - 1]}T00:00:00.000Z`);
+        const currMs = Date.parse(`${sortedDates[i]}T00:00:00.000Z`);
+        const diffDays = Math.round((currMs - prevMs) / 86400000);
+        if (diffDays === 1) {
+          tempStreak += 1;
+        } else {
+          tempStreak = 1;
+        }
+      }
+      if (tempStreak > longestStreak) {
+        longestStreak = tempStreak;
+      }
+    }
+
+    const lastActive = sortedDates[sortedDates.length - 1];
+    if (lastActive === todayStr || lastActive === yesterdayStr) {
+      currentStreak = 1;
+      for (let i = sortedDates.length - 1; i > 0; i--) {
+        const currMs = Date.parse(`${sortedDates[i]}T00:00:00.000Z`);
+        const prevMs = Date.parse(`${sortedDates[i - 1]}T00:00:00.000Z`);
+        const diffDays = Math.round((currMs - prevMs) / 86400000);
+        if (diffDays === 1) {
+          currentStreak += 1;
+        } else {
+          break;
+        }
+      }
+    }
+  }
+
+  // 7. Topic Mastery Matrix (distinct solved problems vs distinct tracked problems)
+  const topicStatsMap = new Map();
+  problems.forEach((p) => {
+    if (Array.isArray(p.topics)) {
+      p.topics.forEach((t) => {
+        if (!topicStatsMap.has(t)) {
+          topicStatsMap.set(t, {
+            topic: t,
+            problemCount: 0,
+            totalAttempts: 0,
+            solvedAttempts: 0,
+            solvedProblemIds: new Set(),
+            times: [],
+          });
+        }
+        topicStatsMap.get(t).problemCount += 1;
+      });
+    }
+  });
+
+  attempts.forEach((a) => {
+    const pid = a.problemId?.toString();
+    const p = problemMap.get(pid);
+    if (p && Array.isArray(p.topics)) {
+      p.topics.forEach((t) => {
+        const stat = topicStatsMap.get(t);
+        if (stat) {
+          stat.totalAttempts += 1;
+          if (a.status === 'solved') {
+            stat.solvedAttempts += 1;
+            if (pid) stat.solvedProblemIds.add(pid);
+          }
+          if (a.timeTakenMinutes > 0) stat.times.push(a.timeTakenMinutes);
+        }
+      });
+    }
+  });
+
+  const topicMastery = Array.from(topicStatsMap.values())
+    .map((item) => {
+      const solvedProblemsCount = Math.min(item.solvedProblemIds.size, item.problemCount);
+      const solveRate = item.totalAttempts > 0 ? Math.round((item.solvedAttempts / item.totalAttempts) * 100) : 0;
+      const avgTime = item.times.length > 0 ? Math.round(item.times.reduce((s, v) => s + v, 0) / item.times.length) : 0;
+      let masteryTier = 'Needs Practice';
+      if (solveRate >= 80 && item.totalAttempts >= 2) {
+        masteryTier = 'Mastered';
+      } else if (solveRate >= 50) {
+        masteryTier = 'Proficient';
+      }
+      return {
+        topic: item.topic,
+        problemCount: item.problemCount,
+        totalAttempts: item.totalAttempts,
+        solvedAttempts: item.solvedAttempts,
+        solvedProblemsCount,
+        solveRate,
+        avgTimeMinutes: avgTime,
+        masteryTier,
+      };
+    })
+    .sort((a, b) => b.totalAttempts - a.totalAttempts);
+
+  return {
+    scope,
+    totalTrackedProblems: problems.length,
+    timeStats: {
+      avgTimeMinutes,
+      avgSolveTimeMinutes: avgTimeMinutes,
+      totalTimeMinutes,
+      totalMinutes: totalTimeMinutes,
+      totalHours: (totalTimeMinutes / 60).toFixed(1),
+      avgTimeByDifficulty,
+      timeByDifficulty: {
+        Easy: avgTimeByDifficulty.easy,
+        Medium: avgTimeByDifficulty.medium,
+        Hard: avgTimeByDifficulty.hard,
+      },
+      fastestSolveMinutes,
+    },
+    difficultyBreakdown,
+    approachBreakdown: {
+      ...approachCounts,
+      totalCoded,
+    },
+    weeklyTrend,
+    platformDistribution: platformDistribution.map((p) => ({
+      platform:
+        p.platform === 'leetcode'
+          ? 'LeetCode'
+          : p.platform === 'gfg'
+          ? 'GeeksforGeeks'
+          : p.platform === 'codeforces'
+          ? 'Codeforces'
+          : p.platform === 'hackerrank'
+          ? 'HackerRank'
+          : p.platform === 'codechef'
+          ? 'CodeChef'
+          : p.platform.charAt(0).toUpperCase() + p.platform.slice(1),
+      count: p.count,
+      percentage: p.percentage,
+    })),
+    accuracyMetrics: {
+      totalAttempted: totalAttemptedProblems,
+      totalAttemptedProblems,
+      firstTrySolves: firstTryCount,
+      firstTryCount,
+      multiAttemptSolves: repeatSolvedCount,
+      repeatSolvedCount,
+      strugglingSolves: stillStrugglingCount,
+      stillStrugglingCount,
+      firstTryAccuracyPct,
+      retentionRatePct,
+    },
+    rhythmMetrics: {
+      daysOfWeek: daysOfWeek.map((label, idx) => ({
+        day: label,
+        count: dayCounts[idx],
+      })),
+      dayOfWeekActivity: daysOfWeek.map((label, idx) => ({
+        day: label,
+        count: dayCounts[idx],
+      })),
+      peakDay: peakDayLabel,
+      peakProductivityDay: peakDayLabel,
+      weekdayCount,
+      weekendCount,
+      currentStreak,
+      longestStreak: Math.max(longestStreak, currentStreak),
+    },
+    topicMastery: topicMastery.map((item) => ({
+      ...item,
+      solvedCount: item.solvedProblemsCount,
+      totalProblems: item.problemCount,
+      successRate: item.solveRate,
+      confidenceScore: Math.min(100, Math.round(item.solveRate * 0.7 + Math.min(item.totalAttempts * 5, 30))),
+    })),
+  };
+}
+
+/**
+ * @desc    Get in-depth analytics not shown on the main dashboard
  * @route   GET /api/analytics/advanced
  * @access  Private (requireAuth)
  */
@@ -453,330 +879,90 @@ const getAdvancedAnalytics = async (req, res, next) => {
     const scope = ['30d', '90d', 'all'].includes(req.query.scope) ? req.query.scope : 'all';
     const userTimezone = resolveTimeZone(req.query.tz || req.query.timezone);
 
-    let dateMatch = {};
-    if (scope === '30d') {
-      const d = new Date();
-      d.setDate(d.getDate() - 30);
-      dateMatch = { attemptedAt: { $gte: d } };
-    } else if (scope === '90d') {
-      const d = new Date();
-      d.setDate(d.getDate() - 90);
-      dateMatch = { attemptedAt: { $gte: d } };
-    }
+    const data = await computeAdvancedAnalyticsData({ userId, scope, userTimezone });
+    return res.status(200).json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
 
-    // 1. Fetch user problems with basic info
-    const problems = await Problem.find({ userId }).lean();
-    const problemMap = new Map();
-    problems.forEach((p) => problemMap.set(p._id.toString(), p));
+/**
+ * @desc    Generate personalized Gemini AI DSA study insights grounded in user telemetry
+ * @route   POST /api/analytics/ai-insights
+ * @access  Private (requireAuth)
+ */
+const getAiInsights = async (req, res, next) => {
+  try {
+    const userId = new mongoose.Types.ObjectId(req.user.userId);
+    const rawScope = req.body?.scope || req.query?.scope;
+    const scope = ['30d', '90d', 'all'].includes(rawScope) ? rawScope : 'all';
+    const refresh = Boolean(req.body?.refresh);
+    const userTimezone = resolveTimeZone(req.body?.tz || req.query?.tz);
 
-    // 2. Fetch attempts in scope
-    const attempts = await Attempt.find({ userId, ...dateMatch }).sort({ attemptedAt: 1 }).lean();
+    const [analyticsData, userDoc, latestByProblem] = await Promise.all([
+      computeAdvancedAnalyticsData({ userId, scope, userTimezone }),
+      User.findById(userId).select('targetRole preferredLanguage reviewPreset').lean(),
+      Problem.aggregate([
+        { $match: { userId } },
+        {
+          $lookup: {
+            from: 'attempts',
+            let: { pId: '$_id', uId: '$userId' },
+            pipeline: [
+              { $match: { $expr: { $and: [{ $eq: ['$problemId', '$$pId'] }, { $eq: ['$userId', '$$uId'] }] } } },
+              { $sort: { attemptedAt: -1 } },
+              { $limit: 1 },
+            ],
+            as: 'latestAttempt',
+          },
+        },
+        { $unwind: { path: '$latestAttempt', preserveNullAndEmptyArrays: false } },
+      ]),
+    ]);
 
-    // 3. Time-to-solve stats
-    const attemptsWithTime = attempts.filter((a) => typeof a.timeTakenMinutes === 'number' && a.timeTakenMinutes > 0);
-    const totalTimeMinutes = attemptsWithTime.reduce((sum, a) => sum + a.timeTakenMinutes, 0);
-    const avgTimeMinutes = attemptsWithTime.length > 0 ? Math.round(totalTimeMinutes / attemptsWithTime.length) : 0;
-
-    // Time by difficulty
-    const diffTimeMap = { easy: [], medium: [], hard: [] };
-    const solvedWithTime = attemptsWithTime.filter((a) => a.status === 'solved');
-    solvedWithTime.forEach((a) => {
-      const p = problemMap.get(a.problemId?.toString());
-      if (p && p.difficulty && diffTimeMap[p.difficulty.toLowerCase()]) {
-        diffTimeMap[p.difficulty.toLowerCase()].push(a.timeTakenMinutes);
+    const reviewPreset = userDoc?.reviewPreset || 'balanced';
+    const nowDate = new Date();
+    let overdueCount = 0;
+    latestByProblem.forEach((item) => {
+      const scoreInfo = calculatePriorityScore(item.latestAttempt.status, item.latestAttempt.attemptedAt, nowDate, reviewPreset);
+      if (scoreInfo.daysSinceLastAttempt >= scoreInfo.intervalDays) {
+        overdueCount += 1;
       }
     });
 
-    const avgTimeByDifficulty = {
-      easy: diffTimeMap.easy.length > 0 ? Math.round(diffTimeMap.easy.reduce((s, v) => s + v, 0) / diffTimeMap.easy.length) : 0,
-      medium: diffTimeMap.medium.length > 0 ? Math.round(diffTimeMap.medium.reduce((s, v) => s + v, 0) / diffTimeMap.medium.length) : 0,
-      hard: diffTimeMap.hard.length > 0 ? Math.round(diffTimeMap.hard.reduce((s, v) => s + v, 0) / diffTimeMap.hard.length) : 0,
-    };
+    const attemptedTopics = analyticsData.topicMastery.filter((t) => t.totalAttempts > 0);
+    const weakTopics = [...attemptedTopics]
+      .sort((a, b) => a.successRate - b.successRate || b.totalAttempts - a.totalAttempts)
+      .slice(0, 3);
+    const strongTopics = [...attemptedTopics]
+      .filter((t) => t.successRate >= 60)
+      .sort((a, b) => b.successRate - a.successRate || b.solvedCount - a.solvedCount)
+      .slice(0, 3);
 
-    const fastestSolveMinutes = solvedWithTime.length > 0 ? Math.min(...solvedWithTime.map((a) => a.timeTakenMinutes)) : null;
-
-    // 4. Platform breakdown (group problems by platform)
-    const platformMap = {};
-    problems.forEach((p) => {
-      const plat = (p.platform || 'other').toLowerCase();
-      platformMap[plat] = (platformMap[plat] || 0) + 1;
+    const insights = await generateAnalyticsAiInsights({
+      userId: userId.toString(),
+      scope,
+      refresh,
+      context: {
+        totalTracked: analyticsData.totalTrackedProblems,
+        totalAttemptedProblems: analyticsData.accuracyMetrics.totalAttemptedProblems,
+        firstTryAccuracyPct: analyticsData.accuracyMetrics.firstTryAccuracyPct,
+        avgSolveTimeMinutes: analyticsData.timeStats.avgSolveTimeMinutes,
+        retentionRatePct: analyticsData.accuracyMetrics.retentionRatePct,
+        difficultyBreakdown: analyticsData.difficultyBreakdown,
+        approachBreakdown: analyticsData.approachBreakdown,
+        weakTopics,
+        strongTopics,
+        overdueCount,
+        currentStreak: analyticsData.rhythmMetrics.currentStreak,
+        targetRole: userDoc?.targetRole || 'Software Engineer',
+        preferredLanguage: userDoc?.preferredLanguage || 'Java',
+      },
     });
-
-    const platformDistribution = Object.entries(platformMap)
-      .map(([platform, count]) => ({
-        platform,
-        count,
-        percentage: problems.length > 0 ? Math.round((count / problems.length) * 100) : 0,
-      }))
-      .sort((a, b) => b.count - a.count);
-
-    // 5. First-try vs repeat accuracy & recall
-    const problemAttemptsMap = new Map();
-    attempts.forEach((a) => {
-      const pid = a.problemId ? a.problemId.toString() : null;
-      if (!pid) return;
-      if (!problemAttemptsMap.has(pid)) {
-        problemAttemptsMap.set(pid, []);
-      }
-      problemAttemptsMap.get(pid).push(a);
-    });
-
-    let firstTryCount = 0;
-    let repeatSolvedCount = 0;
-    let stillStrugglingCount = 0;
-    let totalAttemptedProblems = problemAttemptsMap.size;
-    let repeatAttemptsTotal = 0;
-    let repeatAttemptsSolved = 0;
-
-    problemAttemptsMap.forEach((pAttempts) => {
-      const first = pAttempts[0];
-      if (first.status === 'solved') {
-        firstTryCount += 1;
-      } else if (pAttempts.some((a) => a.status === 'solved')) {
-        repeatSolvedCount += 1;
-      } else {
-        stillStrugglingCount += 1;
-      }
-
-      if (pAttempts.length > 1) {
-        for (let i = 1; i < pAttempts.length; i++) {
-          repeatAttemptsTotal += 1;
-          if (pAttempts[i].status === 'solved') {
-            repeatAttemptsSolved += 1;
-          }
-        }
-      }
-    });
-
-    const firstTryAccuracyPct = totalAttemptedProblems > 0 ? Math.round((firstTryCount / totalAttemptedProblems) * 100) : 0;
-    const retentionRatePct =
-      repeatAttemptsTotal > 0
-        ? Math.round((repeatAttemptsSolved / repeatAttemptsTotal) * 100)
-        : firstTryAccuracyPct;
-
-    // 6. Day of week productivity rhythm (scoped to selected time range in user timezone)
-    const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: userTimezone,
-      weekday: 'short',
-    });
-    const dayCounts = [0, 0, 0, 0, 0, 0, 0];
-    let weekdayCount = 0;
-    let weekendCount = 0;
-
-    attempts.forEach((a) => {
-      const d = new Date(a.attemptedAt);
-      const shortDay = weekdayFormatter.format(d);
-      const dayIdx = daysOfWeek.indexOf(shortDay);
-      if (dayIdx >= 0) {
-        dayCounts[dayIdx] += 1;
-        if (dayIdx === 0 || dayIdx === 6) {
-          weekendCount += 1;
-        } else {
-          weekdayCount += 1;
-        }
-      }
-    });
-
-    let peakDayIdx = -1;
-    let maxDayCount = 0;
-    dayCounts.forEach((c, idx) => {
-      if (c > maxDayCount) {
-        maxDayCount = c;
-        peakDayIdx = idx;
-      }
-    });
-    const peakDayLabel = peakDayIdx >= 0 ? daysOfWeek[peakDayIdx] : null;
-
-    // Streaks represent all-time consistency and discipline in user timezone
-    let allAttemptsForStreak = attempts;
-    if (scope !== 'all') {
-      allAttemptsForStreak = await Attempt.find({ userId }).select('attemptedAt').lean();
-    }
-
-    const uniqueActiveDates = new Set();
-    allAttemptsForStreak.forEach((a) => {
-      if (a.attemptedAt) {
-        uniqueActiveDates.add(formatDateInTimeZone(new Date(a.attemptedAt), userTimezone));
-      }
-    });
-
-    const sortedDates = Array.from(uniqueActiveDates).sort();
-    let currentStreak = 0;
-    let longestStreak = 0;
-    let tempStreak = 0;
-
-    if (sortedDates.length > 0) {
-      const todayStr = formatDateInTimeZone(new Date(), userTimezone);
-      const todayMidnightUtc = Date.parse(`${todayStr}T00:00:00.000Z`);
-      const yesterdayStr = new Date(todayMidnightUtc - 86400000).toISOString().slice(0, 10);
-
-      for (let i = 0; i < sortedDates.length; i++) {
-        if (i === 0) {
-          tempStreak = 1;
-        } else {
-          const prevMs = Date.parse(`${sortedDates[i - 1]}T00:00:00.000Z`);
-          const currMs = Date.parse(`${sortedDates[i]}T00:00:00.000Z`);
-          const diffDays = Math.round((currMs - prevMs) / 86400000);
-          if (diffDays === 1) {
-            tempStreak += 1;
-          } else {
-            tempStreak = 1;
-          }
-        }
-        if (tempStreak > longestStreak) {
-          longestStreak = tempStreak;
-        }
-      }
-
-      const lastActive = sortedDates[sortedDates.length - 1];
-      if (lastActive === todayStr || lastActive === yesterdayStr) {
-        currentStreak = 1;
-        for (let i = sortedDates.length - 1; i > 0; i--) {
-          const currMs = Date.parse(`${sortedDates[i]}T00:00:00.000Z`);
-          const prevMs = Date.parse(`${sortedDates[i - 1]}T00:00:00.000Z`);
-          const diffDays = Math.round((currMs - prevMs) / 86400000);
-          if (diffDays === 1) {
-            currentStreak += 1;
-          } else {
-            break;
-          }
-        }
-      }
-    }
-
-    // 7. Topic Mastery Matrix (distinct solved problems vs distinct tracked problems)
-    const topicStatsMap = new Map();
-    problems.forEach((p) => {
-      if (Array.isArray(p.topics)) {
-        p.topics.forEach((t) => {
-          if (!topicStatsMap.has(t)) {
-            topicStatsMap.set(t, {
-              topic: t,
-              problemCount: 0,
-              totalAttempts: 0,
-              solvedAttempts: 0,
-              solvedProblemIds: new Set(),
-              times: [],
-            });
-          }
-          topicStatsMap.get(t).problemCount += 1;
-        });
-      }
-    });
-
-    attempts.forEach((a) => {
-      const pid = a.problemId?.toString();
-      const p = problemMap.get(pid);
-      if (p && Array.isArray(p.topics)) {
-        p.topics.forEach((t) => {
-          const stat = topicStatsMap.get(t);
-          if (stat) {
-            stat.totalAttempts += 1;
-            if (a.status === 'solved') {
-              stat.solvedAttempts += 1;
-              if (pid) stat.solvedProblemIds.add(pid);
-            }
-            if (a.timeTakenMinutes > 0) stat.times.push(a.timeTakenMinutes);
-          }
-        });
-      }
-    });
-
-    const topicMastery = Array.from(topicStatsMap.values())
-      .map((item) => {
-        const solvedProblemsCount = Math.min(item.solvedProblemIds.size, item.problemCount);
-        const solveRate = item.totalAttempts > 0 ? Math.round((item.solvedAttempts / item.totalAttempts) * 100) : 0;
-        const avgTime = item.times.length > 0 ? Math.round(item.times.reduce((s, v) => s + v, 0) / item.times.length) : 0;
-        let masteryTier = 'Needs Practice';
-        if (solveRate >= 80 && item.totalAttempts >= 2) {
-          masteryTier = 'Mastered';
-        } else if (solveRate >= 50) {
-          masteryTier = 'Proficient';
-        }
-        return {
-          topic: item.topic,
-          problemCount: item.problemCount,
-          totalAttempts: item.totalAttempts,
-          solvedAttempts: item.solvedAttempts,
-          solvedProblemsCount,
-          solveRate,
-          avgTimeMinutes: avgTime,
-          masteryTier,
-        };
-      })
-      .sort((a, b) => b.totalAttempts - a.totalAttempts);
 
     return res.status(200).json({
       success: true,
-      data: {
-        scope,
-        timeStats: {
-          avgTimeMinutes,
-          avgSolveTimeMinutes: avgTimeMinutes,
-          totalTimeMinutes,
-          totalMinutes: totalTimeMinutes,
-          totalHours: (totalTimeMinutes / 60).toFixed(1),
-          avgTimeByDifficulty,
-          timeByDifficulty: {
-            Easy: avgTimeByDifficulty.easy,
-            Medium: avgTimeByDifficulty.medium,
-            Hard: avgTimeByDifficulty.hard,
-          },
-          fastestSolveMinutes,
-        },
-        platformDistribution: platformDistribution.map((p) => ({
-          platform:
-            p.platform === 'leetcode'
-              ? 'LeetCode'
-              : p.platform === 'gfg'
-              ? 'GeeksforGeeks'
-              : p.platform === 'codeforces'
-              ? 'Codeforces'
-              : p.platform === 'hackerrank'
-              ? 'HackerRank'
-              : p.platform === 'codechef'
-              ? 'CodeChef'
-              : p.platform.charAt(0).toUpperCase() + p.platform.slice(1),
-          count: p.count,
-          percentage: p.percentage,
-        })),
-        accuracyMetrics: {
-          totalAttempted: totalAttemptedProblems,
-          totalAttemptedProblems,
-          firstTrySolves: firstTryCount,
-          firstTryCount,
-          multiAttemptSolves: repeatSolvedCount,
-          repeatSolvedCount,
-          strugglingSolves: stillStrugglingCount,
-          stillStrugglingCount,
-          firstTryAccuracyPct,
-          retentionRatePct,
-        },
-        rhythmMetrics: {
-          daysOfWeek: daysOfWeek.map((label, idx) => ({
-            day: label,
-            count: dayCounts[idx],
-          })),
-          dayOfWeekActivity: daysOfWeek.map((label, idx) => ({
-            day: label,
-            count: dayCounts[idx],
-          })),
-          peakDay: peakDayLabel,
-          peakProductivityDay: peakDayLabel,
-          weekdayCount,
-          weekendCount,
-          currentStreak,
-          longestStreak: Math.max(longestStreak, currentStreak),
-        },
-        topicMastery: topicMastery.map((item) => ({
-          ...item,
-          solvedCount: item.solvedProblemsCount,
-          totalProblems: item.problemCount,
-          successRate: item.solveRate,
-          confidenceScore: Math.min(100, Math.round(item.solveRate * 0.7 + Math.min(item.totalAttempts * 5, 30))),
-        })),
-      },
+      data: insights,
     });
   } catch (error) {
     next(error);
@@ -790,4 +976,5 @@ module.exports = {
   getHeatmap,
   getRevisionQueue,
   getAdvancedAnalytics,
+  getAiInsights,
 };
