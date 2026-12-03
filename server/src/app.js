@@ -25,6 +25,7 @@ app.use((req, res, next) => {
 // Production-ready CORS Configuration
 const defaultOrigins = [
   'http://localhost:5173',
+  'https://dsa-tracker-gopal.vercel.app',
   'https://dsa-tracker-xi-weld.vercel.app',
 ];
 

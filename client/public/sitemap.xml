@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://dsa-tracker-xi-weld.vercel.app/</loc>
+    <loc>https://dsa-tracker-gopal.vercel.app/</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://dsa-tracker-xi-weld.vercel.app/signup</loc>
+    <loc>https://dsa-tracker-gopal.vercel.app/signup</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://dsa-tracker-xi-weld.vercel.app/login</loc>
+    <loc>https://dsa-tracker-gopal.vercel.app/login</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>

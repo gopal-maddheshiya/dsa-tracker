@@ -12,4 +12,4 @@ Disallow: /profile
 Disallow: /settings
 Disallow: /reset-password
 
-Sitemap: https://dsa-tracker-xi-weld.vercel.app/sitemap.xml
+Sitemap: https://dsa-tracker-gopal.vercel.app/sitemap.xml

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
-const DEFAULT_SITE_URL = 'https://dsa-tracker-xi-weld.vercel.app';
+const DEFAULT_SITE_URL = 'https://dsa-tracker-gopal.vercel.app';
 const SITE_ORIGIN = (import.meta.env.VITE_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '');
 
 const INDEX_ROBOTS = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';

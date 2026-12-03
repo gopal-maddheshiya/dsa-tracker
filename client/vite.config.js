@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 
-const DEFAULT_SITE_URL = 'https://dsa-tracker-xi-weld.vercel.app';
+const DEFAULT_SITE_URL = 'https://dsa-tracker-gopal.vercel.app';
 
 function seoBuildPlugin(env) {
   const siteUrl = (env.VITE_SITE_URL || DEFAULT_SITE_URL).trim().replace(/\/+$/, '');
