@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   BarChart2,
   Clock,
@@ -25,16 +25,25 @@ export default function AnalyticsPage() {
   const [topicSearch, setTopicSearch] = useState('');
   const [masteryFilter, setMasteryFilter] = useState('all'); // 'all' | 'Mastered' | 'Proficient' | 'Needs Practice'
 
+  const reqSeqRef = useRef(0);
+
   const loadData = async (selectedScope) => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await getAdvanced({ scope: selectedScope });
-      setData(res.data);
+      if (seq === reqSeqRef.current) {
+        setData(res.data);
+      }
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Failed to load advanced analytics');
+      if (seq === reqSeqRef.current) {
+        setError(err?.response?.data?.message || err?.message || 'Failed to load advanced analytics');
+      }
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -63,6 +72,7 @@ export default function AnalyticsPage() {
   const platformColors = {
     LeetCode: 'from-amber-500 to-orange-500',
     GeeksforGeeks: 'from-emerald-500 to-green-600',
+    CodeChef: 'from-cyan-500 to-teal-600',
     Codeforces: 'from-blue-500 to-indigo-600',
     HackerRank: 'from-teal-500 to-emerald-600',
     InterviewBit: 'from-rose-500 to-pink-600',
@@ -87,7 +97,11 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Time Scope Filter Pill */}
-        <div className="flex items-center p-1 rounded-xl bg-surface border border-line self-start sm:self-auto shadow-xs">
+        <div
+          role="group"
+          aria-label="Analytics time scope"
+          className="flex flex-wrap items-center gap-0.5 p-1 rounded-xl bg-surface border border-line self-start sm:self-auto shadow-xs"
+        >
           {[
             { id: '30d', label: 'Last 30 Days' },
             { id: '90d', label: 'Last 90 Days' },
@@ -96,8 +110,9 @@ export default function AnalyticsPage() {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={scope === tab.id}
               onClick={() => setScope(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${scope === tab.id
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap cursor-pointer ${scope === tab.id
                   ? 'bg-accent text-white font-semibold shadow-xs'
                   : 'text-text-secondary hover:text-text'
                 }`}
@@ -115,8 +130,8 @@ export default function AnalyticsPage() {
         </div>
       ) : error ? (
         <div className="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-center space-y-3">
-          <AlertTriangle className="w-8 h-8 text-rose-400 mx-auto" />
-          <p className="text-sm font-semibold text-rose-400">{error}</p>
+          <AlertTriangle className="w-8 h-8 text-rose-700 dark:text-rose-400 mx-auto" />
+          <p className="text-sm font-semibold text-rose-700 dark:text-rose-400">{error}</p>
           <button
             type="button"
             onClick={() => loadData(scope)}
@@ -127,29 +142,31 @@ export default function AnalyticsPage() {
         </div>
       ) : (
         <>
-          {/* SECTION 1: TOP-TIER DEEP KPI CARDS (Divergent from Dashboard) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* SECTION 1: TOP-TIER DEEP KPI CARDS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {/* 1. Avg Solve Speed */}
             <div className="p-5 rounded-2xl bg-surface border border-line shadow-xs flex flex-col justify-between">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                   Avg Solve Speed
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center shrink-0">
                   <Clock className="w-4 h-4" />
                 </div>
               </div>
               <div className="mt-3">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-text font-mono">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-text font-mono tabular-nums">
                     {data?.timeStats?.avgSolveTimeMinutes || 0}
                   </span>
                   <span className="text-xs text-text-secondary">mins / problem</span>
                 </div>
                 <div className="text-[11px] text-muted mt-1">
                   Fastest solve:{' '}
-                  <span className="text-emerald-400 font-semibold font-mono">
-                    {data?.timeStats?.fastestSolveMinutes || 0}m
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold font-mono">
+                    {data?.timeStats?.fastestSolveMinutes != null
+                      ? `${data.timeStats.fastestSolveMinutes}m`
+                      : '—'}
                   </span>
                 </div>
               </div>
@@ -157,17 +174,17 @@ export default function AnalyticsPage() {
 
             {/* 2. First-Try Clean Accuracy */}
             <div className="p-5 rounded-2xl bg-surface border border-line shadow-xs flex flex-col justify-between">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                   First-Try Accuracy
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <Zap className="w-4 h-4" />
                 </div>
               </div>
               <div className="mt-3">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-emerald-400 font-mono">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                     {data?.accuracyMetrics?.firstTryAccuracyPct || 0}%
                   </span>
                   <span className="text-xs text-text-secondary">flawless rate</span>
@@ -181,17 +198,17 @@ export default function AnalyticsPage() {
 
             {/* 3. Total Time in the Flow */}
             <div className="p-5 rounded-2xl bg-surface border border-line shadow-xs flex flex-col justify-between">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                   Logged Practice Time
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
                   <Cpu className="w-4 h-4" />
                 </div>
               </div>
               <div className="mt-3">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-text font-mono">
+                <div className="flex items-baseline gap-1.5 flex-wrap">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-text font-mono tabular-nums">
                     {data?.timeStats?.totalHours || '0.0'}
                   </span>
                   <span className="text-xs text-text-secondary">active hours</span>
@@ -204,18 +221,18 @@ export default function AnalyticsPage() {
 
             {/* 4. Peak Velocity Day & Longest Streak */}
             <div className="p-5 rounded-2xl bg-surface border border-line shadow-xs flex flex-col justify-between">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                   Peak Rhythm
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                   <Flame className="w-4 h-4" />
                 </div>
               </div>
               <div className="mt-3">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-2xl sm:text-3xl font-extrabold text-accent">
-                    {data?.rhythmMetrics?.peakProductivityDay || 'None'}
+                    {data?.rhythmMetrics?.peakProductivityDay || '—'}
                   </span>
                 </div>
                 <div className="text-[11px] text-muted mt-1">
@@ -279,7 +296,7 @@ export default function AnalyticsPage() {
                       <div className="h-2.5 rounded-full bg-surface-2 overflow-hidden border border-line/40">
                         <div
                           className={`h-full ${item.color} rounded-full transition-all duration-500`}
-                          style={{ width: `${Math.max(5, pct)}%` }}
+                          style={{ width: `${item.mins > 0 ? Math.max(5, pct) : 0}%` }}
                         />
                       </div>
                     </div>
@@ -309,29 +326,29 @@ export default function AnalyticsPage() {
                 <RotateCw className="w-4 h-4 text-muted" />
               </div>
 
-              <div className="grid grid-cols-3 gap-3 pt-2">
-                <div className="p-3 rounded-xl bg-surface-2 border border-line text-center">
-                  <div className="text-lg sm:text-xl font-bold font-mono text-emerald-400">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-2">
+                <div className="p-2.5 sm:p-3 rounded-xl bg-surface-2 border border-line text-center">
+                  <div className="text-lg sm:text-xl font-bold font-mono text-emerald-700 dark:text-emerald-400">
                     {data?.accuracyMetrics?.firstTrySolves || 0}
                   </div>
-                  <div className="text-[10px] text-text-secondary mt-0.5">First-Try Clean</div>
-                  <div className="text-[9px] text-muted">(1 attempt)</div>
+                  <div className="text-[10px] text-text-secondary mt-0.5 leading-tight">First-Try Clean</div>
+                  <div className="text-[9px] text-muted mt-0.5">(1st pass)</div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-surface-2 border border-line text-center">
-                  <div className="text-lg sm:text-xl font-bold font-mono text-amber-400">
+                <div className="p-2.5 sm:p-3 rounded-xl bg-surface-2 border border-line text-center">
+                  <div className="text-lg sm:text-xl font-bold font-mono text-amber-700 dark:text-amber-400">
                     {data?.accuracyMetrics?.multiAttemptSolves || 0}
                   </div>
-                  <div className="text-[10px] text-text-secondary mt-0.5">Multi-Pass</div>
-                  <div className="text-[9px] text-muted">(2-3 attempts)</div>
+                  <div className="text-[10px] text-text-secondary mt-0.5 leading-tight">Solved on Retry</div>
+                  <div className="text-[9px] text-muted mt-0.5">(2+ passes)</div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-surface-2 border border-line text-center">
-                  <div className="text-lg sm:text-xl font-bold font-mono text-rose-400">
+                <div className="p-2.5 sm:p-3 rounded-xl bg-surface-2 border border-line text-center">
+                  <div className="text-lg sm:text-xl font-bold font-mono text-rose-700 dark:text-rose-400">
                     {data?.accuracyMetrics?.strugglingSolves || 0}
                   </div>
-                  <div className="text-[10px] text-text-secondary mt-0.5">High Friction</div>
-                  <div className="text-[9px] text-muted">(4+ attempts)</div>
+                  <div className="text-[10px] text-text-secondary mt-0.5 leading-tight">Needs First Solve</div>
+                  <div className="text-[9px] text-muted mt-0.5">(0 solves yet)</div>
                 </div>
               </div>
 
@@ -401,20 +418,28 @@ export default function AnalyticsPage() {
                 <div>
                   <h3 className="text-sm sm:text-base font-bold text-text">Weekly Practice Rhythm</h3>
                   <p className="text-xs text-text-secondary">
-                    Distribution of problem solves by day of the week.
+                    Distribution of logged practice attempts by day of the week.
                   </p>
                 </div>
                 <Calendar className="w-4 h-4 text-muted" />
               </div>
 
               {/* Bar Columns */}
-              <div className="grid grid-cols-7 gap-2 pt-6 items-end h-40">
+              <div
+                role="img"
+                aria-label="Weekly practice attempt count distribution across Sunday to Saturday"
+                className="grid grid-cols-7 gap-2 pt-6 items-end h-40"
+              >
                 {data?.rhythmMetrics?.dayOfWeekActivity?.map((dayItem) => {
-                  const heightPct = Math.min(100, Math.round((dayItem.count / maxRhythmCount) * 85) + 12);
+                  const peakDay = data?.rhythmMetrics?.peakProductivityDay;
+                  const heightPct =
+                    dayItem.count > 0
+                      ? Math.min(100, Math.round((dayItem.count / maxRhythmCount) * 85) + 12)
+                      : 0;
                   const isPeak =
-                    dayItem.day.toLowerCase().startsWith(
-                      (data?.rhythmMetrics?.peakProductivityDay || '').slice(0, 3).toLowerCase()
-                    );
+                    Boolean(peakDay) &&
+                    dayItem.count > 0 &&
+                    dayItem.day.toLowerCase().startsWith(peakDay.slice(0, 3).toLowerCase());
 
                   return (
                     <div key={dayItem.day} className="flex flex-col items-center gap-1.5 h-full justify-end group">
@@ -425,7 +450,7 @@ export default function AnalyticsPage() {
                         <div
                           className={`w-full rounded-t-lg transition-all duration-500 ${isPeak
                               ? 'bg-accent'
-                              : 'bg-surface-hover group-hover:bg-accent/40'
+                              : 'bg-zinc-300/85 dark:bg-zinc-700/75 group-hover:bg-accent/55'
                             }`}
                           style={{ height: `${heightPct}%` }}
                         />
@@ -442,11 +467,17 @@ export default function AnalyticsPage() {
               </div>
 
               <div className="text-center text-[11px] text-muted pt-1">
-                Peak momentum occurs on{' '}
-                <span className="font-semibold text-accent">
-                  {data?.rhythmMetrics?.peakProductivityDay || 'weekdays'}
-                </span>
-                .
+                {data?.rhythmMetrics?.peakProductivityDay ? (
+                  <>
+                    Peak momentum occurs on{' '}
+                    <span className="font-semibold text-accent">
+                      {data.rhythmMetrics.peakProductivityDay}
+                    </span>
+                    .
+                  </>
+                ) : (
+                  <span>No practice rhythm recorded in this period yet.</span>
+                )}
               </div>
             </div>
           </div>
@@ -473,6 +504,7 @@ export default function AnalyticsPage() {
                   <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
+                    aria-label="Search topics"
                     value={topicSearch}
                     onChange={(e) => setTopicSearch(e.target.value)}
                     placeholder="Search topics..."
@@ -481,7 +513,11 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Filter Tabs */}
-                <div className="flex items-center p-1 rounded-xl bg-surface-2 border border-line">
+                <div
+                  role="group"
+                  aria-label="Filter topics by mastery tier"
+                  className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl bg-surface-2 border border-line"
+                >
                   {[
                     { id: 'all', label: 'All' },
                     { id: 'Mastered', label: 'Mastered' },
@@ -491,8 +527,9 @@ export default function AnalyticsPage() {
                     <button
                       key={tab.id}
                       type="button"
+                      aria-pressed={masteryFilter === tab.id}
                       onClick={() => setMasteryFilter(tab.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all ${masteryFilter === tab.id
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all whitespace-nowrap cursor-pointer ${masteryFilter === tab.id
                           ? 'bg-accent text-white font-semibold'
                           : 'text-text-secondary hover:text-text'
                         }`}
@@ -504,93 +541,149 @@ export default function AnalyticsPage() {
               </div>
             </div>
 
-            {/* Matrix Table / Grid */}
+            {/* Matrix Table / Mobile Cards */}
             {filteredTopics.length === 0 ? (
               <div className="py-12 text-center text-xs text-muted">
                 No topics matching your filter criteria.
               </div>
             ) : (
-              <div className="overflow-x-auto -mx-5 sm:mx-0">
-                <table className="w-full text-left border-collapse min-w-[640px]">
-                  <thead>
-                    <tr className="border-b border-line text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
-                      <th className="py-3 px-4">Topic Area</th>
-                      <th className="py-3 px-4">Solved / Total</th>
-                      <th className="py-3 px-4">Success Rate</th>
-                      <th className="py-3 px-4">Avg Speed</th>
-                      <th className="py-3 px-4">Mastery Tier</th>
-                      <th className="py-3 px-4 text-right">Confidence Score</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line/60 text-xs">
-                    {filteredTopics.map((topicItem) => {
-                      const tierStyle =
-                        topicItem.masteryTier === 'Mastered'
-                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
-                          : topicItem.masteryTier === 'Proficient'
-                            ? 'bg-amber-500/15 text-amber-400 border-amber-500/25'
-                            : 'bg-rose-500/15 text-rose-400 border-rose-500/25';
+              <>
+                {/* Mobile Responsive Cards (< md) */}
+                <div className="grid grid-cols-1 gap-2.5 md:hidden">
+                  {filteredTopics.map((topicItem) => {
+                    const tierStyle =
+                      topicItem.masteryTier === 'Mastered'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                        : topicItem.masteryTier === 'Proficient'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/25';
+                    const ratioPct = Math.min(
+                      100,
+                      Math.round((topicItem.solvedCount / (topicItem.totalProblems || 1)) * 100)
+                    );
 
-                      return (
-                        <tr
-                          key={topicItem.topic}
-                          className="hover:bg-surface-hover/60 transition-colors"
-                        >
-                          {/* Topic Name */}
-                          <td className="py-3.5 px-4 font-semibold text-text">
+                    return (
+                      <div
+                        key={`mob-${topicItem.topic}`}
+                        className="p-3.5 rounded-xl bg-surface-2/45 border border-line/70 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-text truncate">
                             {topicItem.topic}
-                          </td>
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${tierStyle}`}
+                          >
+                            {topicItem.masteryTier}
+                          </span>
+                        </div>
 
-                          {/* Solved / Total with mini bar */}
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-text">
-                                {topicItem.solvedCount}/{topicItem.totalProblems}
-                              </span>
-                              <div className="w-16 h-1.5 rounded-full bg-surface-2 overflow-hidden border border-line/40">
-                                <div
-                                  className="h-full bg-accent rounded-full"
-                                  style={{
-                                    width: `${Math.round(
-                                      (topicItem.solvedCount / (topicItem.totalProblems || 1)) * 100
-                                    )}%`,
-                                  }}
-                                />
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex-1 h-1.5 rounded-full bg-surface-2 overflow-hidden border border-line/40">
+                            <div
+                              className="h-full bg-accent rounded-full"
+                              style={{ width: `${ratioPct}%` }}
+                            />
+                          </div>
+                          <span className="text-[11px] font-mono text-text shrink-0">
+                            {topicItem.solvedCount}/{topicItem.totalProblems} solved
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] font-mono text-text-secondary">
+                          <span>Rate: <strong className="text-text">{topicItem.successRate}%</strong></span>
+                          <span>Avg: <strong className="text-text">{topicItem.avgTimeMinutes}m</strong></span>
+                          <span>Score: <strong className="text-accent">{topicItem.confidenceScore}/100</strong></span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop & Tablet Table (>= md) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-line text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                        <th className="py-3 px-4">Topic Area</th>
+                        <th className="py-3 px-4">Solved / Total</th>
+                        <th className="py-3 px-4">Success Rate</th>
+                        <th className="py-3 px-4">Avg Speed</th>
+                        <th className="py-3 px-4">Mastery Tier</th>
+                        <th className="py-3 px-4 text-right">Confidence Score</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line/60 text-xs">
+                      {filteredTopics.map((topicItem) => {
+                        const tierStyle =
+                          topicItem.masteryTier === 'Mastered'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                            : topicItem.masteryTier === 'Proficient'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25'
+                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/25';
+
+                        const ratioPct = Math.min(
+                          100,
+                          Math.round((topicItem.solvedCount / (topicItem.totalProblems || 1)) * 100)
+                        );
+
+                        return (
+                          <tr
+                            key={topicItem.topic}
+                            className="hover:bg-surface-hover/60 transition-colors"
+                          >
+                            {/* Topic Name */}
+                            <td className="py-3.5 px-4 font-semibold text-text">
+                              {topicItem.topic}
+                            </td>
+
+                            {/* Solved / Total with mini bar */}
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-text">
+                                  {topicItem.solvedCount}/{topicItem.totalProblems}
+                                </span>
+                                <div className="w-16 h-1.5 rounded-full bg-surface-2 overflow-hidden border border-line/40">
+                                  <div
+                                    className="h-full bg-accent rounded-full"
+                                    style={{ width: `${ratioPct}%` }}
+                                  />
+                                </div>
                               </div>
-                            </div>
-                          </td>
+                            </td>
 
-                          {/* Success Rate */}
-                          <td className="py-3.5 px-4 font-mono font-semibold text-text">
-                            {topicItem.successRate}%
-                          </td>
+                            {/* Success Rate */}
+                            <td className="py-3.5 px-4 font-mono font-semibold text-text">
+                              {topicItem.successRate}%
+                            </td>
 
-                          {/* Avg Speed */}
-                          <td className="py-3.5 px-4 font-mono text-text-secondary">
-                            {topicItem.avgTimeMinutes}m
-                          </td>
+                            {/* Avg Speed */}
+                            <td className="py-3.5 px-4 font-mono text-text-secondary">
+                              {topicItem.avgTimeMinutes}m
+                            </td>
 
-                          {/* Mastery Tier Badge */}
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${tierStyle}`}
-                            >
-                              {topicItem.masteryTier}
-                            </span>
-                          </td>
+                            {/* Mastery Tier Badge */}
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${tierStyle}`}
+                              >
+                                {topicItem.masteryTier}
+                              </span>
+                            </td>
 
-                          {/* Confidence Score */}
-                          <td className="py-3.5 px-4 text-right">
-                            <span className="font-mono font-bold text-accent">
-                              {topicItem.confidenceScore}/100
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            {/* Confidence Score */}
+                            <td className="py-3.5 px-4 text-right">
+                              <span className="font-mono font-bold text-accent">
+                                {topicItem.confidenceScore}/100
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </>

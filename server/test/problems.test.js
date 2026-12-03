@@ -448,6 +448,39 @@ async function runProblemsTests() {
     );
     console.log('✓ 33–34. Problem update and immutable ownership verified');
 
+    // 34b. Clearing attempt code, notes & timeTakenMinutes + ?date=&tz= filtering
+    const attemptsResA = await authFetch(`${baseUrl}/api/problems/${problemA.id}/attempts`, {}, tokenA);
+    const latestAttId = (await attemptsResA.json()).data.attempts[0].id;
+    const clearAttRes = await authFetch(
+      `${baseUrl}/api/problems/${problemA.id}/attempts/${latestAttId}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ code: '', notes: '', timeTakenMinutes: null }),
+      },
+      tokenA
+    );
+    assert.strictEqual(clearAttRes.status, 200);
+    const clearedAtt = (await clearAttRes.json()).data.attempt;
+    assert.strictEqual(clearedAtt.code, '', 'Clearing attempt code on edit must persist');
+    assert.strictEqual(clearedAtt.notes, '', 'Clearing attempt notes on edit must persist');
+    assert.strictEqual(clearedAtt.timeTakenMinutes, null, 'Clearing timeTakenMinutes on edit must persist null');
+
+    const attDateStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(clearedAtt.attemptedAt));
+    const dateFilterRes = await authFetch(
+      `${baseUrl}/api/problems?date=${attDateStr}&tz=UTC`,
+      {},
+      tokenA
+    );
+    assert.strictEqual(dateFilterRes.status, 200);
+    const dateFiltered = (await dateFilterRes.json()).data.problems;
+    assert.ok(dateFiltered.some((p) => p.id === problemA.id), 'GET /api/problems?date=...&tz=UTC must return matching problem');
+    console.log('✓ 34b. Clearing attempt fields and ?date=&tz= filtering verified');
+
     // =========================================================================
     // 35–38: CASCADE DELETION
     // =========================================================================

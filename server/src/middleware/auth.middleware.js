@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { verifyToken } = require('../utils/token');
 
 /**
@@ -26,6 +27,12 @@ const requireAuth = (req, res, next) => {
 
   try {
     const decoded = verifyToken(token);
+    if (!decoded?.userId || !mongoose.Types.ObjectId.isValid(decoded.userId)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid or expired authentication token',
+      });
+    }
     req.user = {
       userId: decoded.userId,
     };

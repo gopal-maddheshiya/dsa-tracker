@@ -60,7 +60,7 @@ router.get('/me', requireAuth, getMe);
  * @desc    Update current user profile or credentials
  * @access  Private
  */
-router.put('/profile', requireAuth, updateProfile);
+router.put('/profile', authLimiter, requireAuth, updateProfile);
 
 module.exports = router;
 

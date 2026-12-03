@@ -101,6 +101,27 @@ async function runMetadataTests() {
     assert.strictEqual(notFoundBody.success, false);
     console.log('✓ Nonexistent slug error handling verified (422)');
 
+    // 7. Test: SSRF guard blocks private/loopback/metadata hosts
+    for (const ssrfUrl of [
+      'http://127.0.0.1:5000/api/health',
+      'http://169.254.169.254/latest/meta-data/',
+      'http://localhost:8080/admin',
+    ]) {
+      const ssrfRes = await fetch(`${baseUrl}/api/problems/fetch-metadata`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ url: ssrfUrl }),
+      });
+      assert.ok(
+        ssrfRes.status === 400 || ssrfRes.status === 422,
+        `SSRF target ${ssrfUrl} must be blocked (got ${ssrfRes.status})`
+      );
+    }
+    console.log('✓ SSRF private/loopback/metadata host guard verified');
+
     console.log('--- All Problem Metadata Tests Passed Successfully ---');
   } finally {
     await new Promise((resolve) => server.close(resolve));

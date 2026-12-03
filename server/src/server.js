@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 // 1. Explicitly load environment variables from server/.env
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-const { connectDB } = require('./config/db');
+const { connectDB, disconnectDB } = require('./config/db');
 const app = require('./app');
 
 const PORT = process.env.PORT || 5000;
@@ -24,30 +24,44 @@ async function startServer() {
     console.log(`🩺 [Server]: Health check available at http://${HOST}:${PORT}/api/health`);
   });
 
+  let retryInterval = null;
+  let isRetryingDb = false;
+
   // Connect to database
   try {
     await connectDB();
   } catch (error) {
     console.error(`⚠️ [Database Warning]: Initial connection failed (${error.message}). Auto-retrying in background...`);
-    const retryInterval = setInterval(async () => {
+    retryInterval = setInterval(async () => {
       if (mongoose.connection.readyState === 1) {
         clearInterval(retryInterval);
+        retryInterval = null;
         return;
       }
+      if (isRetryingDb) return;
+      isRetryingDb = true;
       try {
         await connectDB();
         console.log('✅ [Database]: Reconnected to MongoDB successfully!');
         clearInterval(retryInterval);
+        retryInterval = null;
       } catch (err) {
         console.log(`⏳ [Database]: Still waiting for MongoDB connection (${err.message})...`);
+      } finally {
+        isRetryingDb = false;
       }
     }, 4000);
   }
 
   // Graceful termination handlers
-  const gracefulShutdown = (signal) => {
+  const gracefulShutdown = async (signal) => {
     console.log(`${signal} signal received. Closing server gracefully...`);
-    server.close(() => {
+    if (retryInterval) {
+      clearInterval(retryInterval);
+      retryInterval = null;
+    }
+    server.close(async () => {
+      await disconnectDB();
       console.log('HTTP server closed.');
       process.exit(0);
     });
@@ -63,6 +77,7 @@ async function startServer() {
 
   process.on('uncaughtException', (err) => {
     console.error('💥 [Server Error]: Uncaught Exception:', err);
+    gracefulShutdown('UNCAUGHT_EXCEPTION').catch(() => process.exit(1));
   });
 
   return server;

@@ -69,16 +69,19 @@
           var saved = localStorage.getItem('dsa_theme');
           var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
           var root = document.documentElement;
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
           if (theme === 'light') {
             root.classList.remove('dark');
             root.classList.add('light');
             root.setAttribute('data-theme', 'light');
             root.style.colorScheme = 'light';
+            if (metaTheme) metaTheme.setAttribute('content', '#f8f8fa');
           } else {
             root.classList.remove('light');
             root.classList.add('dark');
             root.setAttribute('data-theme', 'dark');
             root.style.colorScheme = 'dark';
+            if (metaTheme) metaTheme.setAttribute('content', '#161618');
           }
         } catch (e) {}
       })();

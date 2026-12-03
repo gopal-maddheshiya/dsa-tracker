@@ -16,6 +16,8 @@ export default function ProblemFilters({
   onTopicChange,
   status,
   onStatusChange,
+  date = '',
+  onDateChange,
   availableTopics = [],
   totalCount = 0,
   filteredCount = 0,
@@ -46,7 +48,7 @@ export default function ProblemFilters({
   }, [searchInput, search, onSearchChange]);
 
   const hasActiveFilters = Boolean(
-    search.trim() || difficulty || topic || status
+    search.trim() || difficulty || topic || status || date
   );
 
   // Calculate live counts for status tabs
@@ -104,6 +106,7 @@ export default function ProblemFilters({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search title or topic..."
+            aria-label="Search problems"
             className="w-full h-9 sm:h-10 bg-surface-2 border border-line rounded-xl pl-9 pr-8 text-xs sm:text-sm text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
           />
           {searchInput && (
@@ -191,6 +194,7 @@ export default function ProblemFilters({
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search title or topic..."
+              aria-label="Search problems"
               className="w-full h-9 bg-surface-2 border border-line rounded-lg pl-8 pr-7 text-xs text-text placeholder-muted/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all shadow-xs"
             />
             {searchInput && (
@@ -389,6 +393,21 @@ export default function ProblemFilters({
                   onClick={() => onStatusChange('')}
                   className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5 p-0.5"
                   aria-label="Remove status filter"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            )}
+
+            {date && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-2 border border-line text-xs font-mono text-text">
+                <span className="text-muted">Date:</span>
+                <span className="font-semibold text-accent">{date}</span>
+                <button
+                  type="button"
+                  onClick={() => onDateChange?.('')}
+                  className="text-muted hover:text-rose-600 dark:hover:text-rose-400 ml-0.5 p-0.5"
+                  aria-label="Remove date filter"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

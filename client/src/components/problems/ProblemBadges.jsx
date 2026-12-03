@@ -13,15 +13,15 @@ export function DifficultyBadge({ difficulty = 'easy', className = '' }) {
 
   const styles = {
     easy: {
-      pill: 'text-easy bg-easy/10 border-easy/25 hover:bg-easy/15',
+      pill: 'text-emerald-700 dark:text-emerald-400 bg-easy/10 border-easy/25 hover:bg-easy/15',
       dot: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]',
     },
     medium: {
-      pill: 'text-medium bg-medium/10 border-medium/25 hover:bg-medium/15',
+      pill: 'text-amber-700 dark:text-amber-400 bg-medium/10 border-medium/25 hover:bg-medium/15',
       dot: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]',
     },
     hard: {
-      pill: 'text-hard bg-hard/10 border-hard/25 hover:bg-hard/15',
+      pill: 'text-rose-700 dark:text-rose-400 bg-hard/10 border-hard/25 hover:bg-hard/15',
       dot: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.5)]',
     },
   }[norm] || {

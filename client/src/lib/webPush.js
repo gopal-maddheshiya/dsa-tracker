@@ -84,7 +84,12 @@ export const webPush = {
     // 1. Try Service Worker showNotification (Works in background / lock screen)
     if ('serviceWorker' in navigator) {
       try {
-        const registration = await navigator.serviceWorker.ready;
+        const registration = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Service worker registration timed out')), 1500)
+          ),
+        ]);
         if (registration && registration.showNotification) {
           await registration.showNotification(title, options);
           return true;
@@ -119,7 +124,7 @@ export const webPush = {
     if (!granted) return false;
 
     return this.sendNotification({
-      title: '⚡ DSA Tracker · Phone Alerts Active!',
+      title: 'DSA Tracker · Phone Alerts Active!',
       body: 'Your spaced repetition reminders will now appear directly on your phone lock screen and notification bar.',
       url: '/revision',
       tag: 'dsa-test-alert',

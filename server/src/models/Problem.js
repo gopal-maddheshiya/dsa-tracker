@@ -13,6 +13,7 @@ const problemSchema = new mongoose.Schema(
       required: [true, 'Problem title is required'],
       trim: true,
       minlength: [1, 'Problem title cannot be empty'],
+      maxlength: [240, 'Problem title cannot exceed 240 characters'],
     },
     platform: {
       type: String,
@@ -28,6 +29,7 @@ const problemSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Problem link is required'],
       trim: true,
+      maxlength: [2048, 'Problem link cannot exceed 2048 characters'],
       validate: {
         validator: function (v) {
           return /^https?:\/\/.+/i.test(v);
@@ -43,10 +45,11 @@ const problemSchema = new mongoose.Schema(
           return (
             Array.isArray(arr) &&
             arr.length > 0 &&
-            arr.every((topic) => typeof topic === 'string' && topic.trim().length > 0)
+            arr.length <= 20 &&
+            arr.every((topic) => typeof topic === 'string' && topic.trim().length > 0 && topic.trim().length <= 80)
           );
         },
-        message: 'Topics must be a non-empty array of non-empty strings',
+        message: 'Topics must be a non-empty array of valid strings (max 20)',
       },
       set: function (arr) {
         if (!Array.isArray(arr)) return arr;

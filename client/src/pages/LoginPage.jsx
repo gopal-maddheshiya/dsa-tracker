@@ -7,7 +7,7 @@ import PasswordInput from '../components/auth/PasswordInput';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 import FormAlert from '../components/common/FormAlert';
-import { Loader2, Mail, Lock, ArrowRight } from 'lucide-react';
+import { Loader2, Mail, Lock, ArrowRight, Zap } from 'lucide-react';
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 
@@ -31,7 +31,10 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
 
-  const destination = location.state?.from?.pathname || '/dashboard';
+  const from = location.state?.from;
+  const destination = from
+    ? `${from.pathname || '/dashboard'}${from.search || ''}${from.hash || ''}`
+    : '/dashboard';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -178,6 +181,8 @@ export default function LoginPage() {
                   placeholder="you@example.com"
                   disabled={submitting}
                   autoComplete="email"
+                  aria-invalid={Boolean(fieldErrors.email) || undefined}
+                  aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
                   className={`w-full h-11 pl-10 pr-3.5 text-xs sm:text-sm rounded-xl border bg-black/40 backdrop-blur-md text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${fieldErrors.email
                       ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/20'
                       : 'border-white/[0.12] hover:border-white/[0.2] focus:border-amber-500/70 focus:ring-amber-500/20'
@@ -185,7 +190,7 @@ export default function LoginPage() {
                 />
               </div>
               {fieldErrors.email && (
-                <p className="mt-1 text-[11px] text-rose-400 font-medium">
+                <p id="login-email-error" className="mt-1 text-[11px] text-rose-400 font-medium">
                   {fieldErrors.email}
                 </p>
               )}
@@ -203,7 +208,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowForgotModal(true)}
-                  className="text-[11px] font-medium text-amber-400/90 hover:text-amber-300 hover:underline transition-colors focus:outline-none cursor-pointer"
+                  className="text-[11px] font-medium text-amber-400/90 hover:text-amber-300 hover:underline transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60 rounded px-1 cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -216,6 +221,8 @@ export default function LoginPage() {
                 placeholder="Enter your password"
                 disabled={submitting}
                 autoComplete="current-password"
+                ariaInvalid={Boolean(fieldErrors.password)}
+                ariaDescribedBy={fieldErrors.password ? 'login-password-error' : undefined}
                 leftIcon={<Lock className="w-4 h-4 text-zinc-400" />}
                 className={`h-11 rounded-xl bg-black/40 backdrop-blur-md text-xs sm:text-sm text-white placeholder:text-zinc-500 ${fieldErrors.password
                     ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/20'
@@ -223,7 +230,7 @@ export default function LoginPage() {
                   }`}
               />
               {fieldErrors.password && (
-                <p className="mt-1 text-[11px] text-rose-400 font-medium">
+                <p id="login-password-error" className="mt-1 text-[11px] text-rose-400 font-medium">
                   {fieldErrors.password}
                 </p>
               )}
@@ -271,7 +278,7 @@ export default function LoginPage() {
               title="Explore full workspace with 35 preloaded problems"
             >
               <span>Try Demo Workspace</span>
-              <span className="text-amber-400 group-hover:scale-110 transition-transform">⚡</span>
+              <Zap className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
             </button>
           </div>
         </div>

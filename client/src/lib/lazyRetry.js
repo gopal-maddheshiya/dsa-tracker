@@ -19,20 +19,27 @@ export function lazyWithRetry(componentImport) {
       const isChunkError =
         message.includes('Failed to fetch dynamically imported module') ||
         message.includes('Importing a module script failed') ||
+        message.includes('error loading dynamically imported module') ||
+        message.includes('Unable to preload CSS') ||
         error?.name === 'ChunkLoadError';
 
-      if (isChunkError && typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
-        const lastReload = Number(sessionStorage.getItem('dsa_last_chunk_reload') || 0);
-        const now = Date.now();
-        // Allow automatic recovery once every 10 seconds
-        if (now - lastReload > 10000) {
-          sessionStorage.setItem('dsa_last_chunk_reload', String(now));
-          console.warn(
-            '[lazyWithRetry] Dynamic import chunk invalidated (Vite restart or deployment). Refreshing page to fetch updated modules...'
-          );
-          window.location.reload();
-          // Keep promise pending during reload to prevent flashing the ErrorBoundary
-          return new Promise(() => {});
+      if (isChunkError && typeof window !== 'undefined') {
+        try {
+          const storage = window.sessionStorage;
+          const lastReload = Number(storage?.getItem('dsa_last_chunk_reload') || 0);
+          const now = Date.now();
+          // Allow automatic recovery once every 10 seconds
+          if (now - lastReload > 10000) {
+            storage?.setItem('dsa_last_chunk_reload', String(now));
+            console.warn(
+              '[lazyWithRetry] Dynamic import chunk invalidated (Vite restart or deployment). Refreshing page to fetch updated modules...'
+            );
+            window.location.reload();
+            // Keep promise pending during reload to prevent flashing the ErrorBoundary
+            return new Promise(() => {});
+          }
+        } catch {
+          // Ignore storage quota / private-browsing SecurityError and surface error
         }
       }
 

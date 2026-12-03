@@ -18,7 +18,7 @@ export function DonutSkeleton({ size = 150 }) {
       </div>
 
       {/* Legend Rows Placeholder */}
-      <div className="w-full sm:w-56 space-y-3.5">
+      <div className="w-full sm:flex-1 sm:max-w-[224px] min-w-0 space-y-3.5">
         {[1, 2, 3].map((i) => (
           <div key={i} className="space-y-1.5 p-2 rounded-xl bg-surface-2/30 border border-line-subtle">
             <div className="flex justify-between items-center">

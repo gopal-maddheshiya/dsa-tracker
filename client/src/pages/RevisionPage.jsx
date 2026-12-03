@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { RotateCw, BookOpen, CheckCircle2, AlertCircle, ArrowRight, Search, X, Tag, Filter, Clock } from 'lucide-react';
 import { getRevisionQueue, getSummary, getHeatmap } from '../api/analytics.api.js';
 import problemsApi from '../api/problems.api.js';
+import { useNotifications } from '../context/NotificationContext';
 import RevisionSummary from '../components/revision/RevisionSummary.jsx';
 import RevisionCard from '../components/revision/RevisionCard.jsx';
 import AlgorithmExplainer from '../components/revision/AlgorithmExplainer.jsx';
@@ -14,6 +15,7 @@ import ViewLogModal from '../components/problems/ViewLogModal.jsx';
  * Prioritizes problem review deterministically according to the Leitner algorithm.
  */
 export default function RevisionPage() {
+  const { refreshNotifications } = useNotifications();
   const [queue, setQueue] = useState([]);
   const [summaryData, setSummaryData] = useState(null);
   const [velocity, setVelocity] = useState(null);
@@ -49,10 +51,18 @@ export default function RevisionPage() {
 
       if (heatmapRes.status === 'fulfilled' && Array.isArray(heatmapRes.value.data?.heatmap)) {
         const heatmap = heatmapRes.value.data.heatmap;
-        const now = new Date();
         const sevenDaysAgo = new Date();
-        sevenDaysAgo.setDate(now.getDate() - 7);
-        const cutoff = sevenDaysAgo.toISOString().slice(0, 10);
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+        let cutoff;
+        try {
+          cutoff = new Intl.DateTimeFormat('en-CA', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+          }).format(sevenDaysAgo);
+        } catch {
+          cutoff = sevenDaysAgo.toISOString().slice(0, 10);
+        }
         const recentAttempts = heatmap
           .filter((item) => item.date >= cutoff)
           .reduce((sum, item) => sum + (item.count || 0), 0);
@@ -168,6 +178,7 @@ export default function RevisionPage() {
       await problemsApi.createAttempt(attemptingProblem.id, attemptData);
     }
     await loadRevisionData(true);
+    refreshNotifications();
     setAttemptingProblem(null);
     setEditingAttemptData(null);
   };
@@ -320,6 +331,7 @@ export default function RevisionPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter queue by title or tag..."
+                  aria-label="Filter queue by title or tag"
                   className="w-full h-9 sm:h-8 bg-surface-2 border border-line rounded-lg pl-8 pr-7 text-xs text-text placeholder-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
                 />
                 {searchQuery && (

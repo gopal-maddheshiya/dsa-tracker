@@ -59,25 +59,19 @@ export function ThemeProvider({ children }) {
     }
   };
 
-  // Sync theme with DOM on mount and state change
+  // Sync theme with DOM on mount and state change (without overwriting unset OS preference on mount)
   useEffect(() => {
     applyTheme(theme);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch (err) {
-      console.warn('Could not save theme to localStorage:', err);
-    }
   }, [theme]);
 
-  // Listen to OS-level theme changes if user hasn't explicitly set a preference
+  // Listen to OS-level theme changes if user hasn't explicitly stored a preference
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    
+
     const handleChange = (e) => {
       try {
         const saved = localStorage.getItem(THEME_STORAGE_KEY);
-        // Only adapt automatically if no user preference has been manually stored
         if (!saved) {
           setThemeState(e.matches ? 'dark' : 'light');
         }
@@ -90,14 +84,31 @@ export function ThemeProvider({ children }) {
       mediaQuery.addEventListener('change', handleChange);
       return () => mediaQuery.removeEventListener('change', handleChange);
     }
+    if (mediaQuery.addListener) {
+      mediaQuery.addListener(handleChange);
+      return () => mediaQuery.removeListener(handleChange);
+    }
   }, []);
 
+  const persistThemeChoice = (newTheme) => {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, newTheme);
+    } catch (err) {
+      console.warn('Could not save theme to localStorage:', err);
+    }
+  };
+
   const toggleTheme = () => {
-    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemeState((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      persistThemeChoice(next);
+      return next;
+    });
   };
 
   const setTheme = (newTheme) => {
     if (newTheme === 'dark' || newTheme === 'light') {
+      persistThemeChoice(newTheme);
       setThemeState(newTheme);
     }
   };

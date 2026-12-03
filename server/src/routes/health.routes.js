@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 
 /**
@@ -7,11 +8,15 @@ const router = express.Router();
  * @access  Public
  */
 router.get('/', (req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
   res.status(200).json({
     success: true,
     message: 'DSA Tracker API is running',
+    dbConnected: dbReady,
     timestamp: new Date().toISOString(),
-    env: process.env.NODE_ENV || 'development',
+    ...(process.env.NODE_ENV !== 'production' && {
+      env: process.env.NODE_ENV || 'development',
+    }),
   });
 });
 

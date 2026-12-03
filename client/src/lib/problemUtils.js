@@ -26,8 +26,19 @@ export function formatRelativeDate(dateStr) {
   if (!dateStr) return '—';
   try {
     const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return '—';
+
     const now = new Date();
     const diffMs = now - date;
+    if (diffMs < 0) {
+      if (Math.abs(diffMs) <= 60 * 1000) return 'Just now';
+      return date.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+      });
+    }
+
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) {

@@ -5,31 +5,49 @@ const FOCUSABLE_SELECTOR =
 
 /**
  * useFocusTrap
- * Traps Tab and Shift+Tab key navigation strictly within an active modal dialog.
- * Preserves WCAG 2.1 AA accessibility guidelines.
+ * Traps Tab and Shift+Tab key navigation strictly within an active modal dialog
+ * and restores focus cleanly to the triggering element on close.
  *
  * @param {React.RefObject<HTMLElement>} containerRef - Ref pointing to dialog container
  * @param {boolean} isActive - Whether the modal dialog is currently visible
  */
 export function useFocusTrap(containerRef, isActive) {
   useEffect(() => {
-    if (!isActive || !containerRef?.current) return;
+    if (!isActive) return;
 
-    const container = containerRef.current;
+    const previouslyFocused =
+      typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const getFocusables = (container) =>
+      Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+        (el) => el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0
+      );
+
+    // Move focus into dialog if currently outside
+    const focusTimer = setTimeout(() => {
+      const container = containerRef?.current;
+      if (!container) return;
+      if (!container.contains(document.activeElement)) {
+        const focusables = getFocusables(container);
+        if (focusables.length > 0) {
+          focusables[0].focus();
+        } else {
+          if (!container.hasAttribute('tabindex')) {
+            container.setAttribute('tabindex', '-1');
+          }
+          container.focus();
+        }
+      }
+    }, 10);
 
     const handleKeyDown = (e) => {
       if (e.key !== 'Tab') return;
+      const container = containerRef?.current;
+      if (!container) return;
 
-      const focusables = Array.from(
-        container.querySelectorAll(FOCUSABLE_SELECTOR)
-      ).filter((el) => {
-        return (
-          el.offsetWidth > 0 ||
-          el.offsetHeight > 0 ||
-          el.getClientRects().length > 0
-        );
-      });
-
+      const focusables = getFocusables(container);
       if (focusables.length === 0) {
         e.preventDefault();
         return;
@@ -51,9 +69,13 @@ export function useFocusTrap(containerRef, isActive) {
       }
     };
 
-    container.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      container.removeEventListener('keydown', handleKeyDown);
+      clearTimeout(focusTimer);
+      document.removeEventListener('keydown', handleKeyDown, true);
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function' && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
     };
   }, [containerRef, isActive]);
 }

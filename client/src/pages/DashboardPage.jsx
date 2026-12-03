@@ -41,10 +41,11 @@ export default function DashboardPage() {
 
   const [summaryState, setSummaryState] = useState({ data: null, loading: true, error: null });
   const [topicsState, setTopicsState] = useState({ data: [], loading: true, error: null });
-  const [trendState, setTrendState] = useState({ data: [], loading: true, error: null });
+  const [trendState, setTrendState] = useState({ data: [], attemptData: [], loading: true, error: null });
   const [heatmapState, setHeatmapState] = useState({ data: [], loading: true, error: null });
   const [revisionState, setRevisionState] = useState({ data: [], loading: true, error: null });
   const [advancedData, setAdvancedData] = useState(null);
+  const [dayAnchorTick, setDayAnchorTick] = useState(0);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isAddProblemOpen, setIsAddProblemOpen] = useState(false);
@@ -96,7 +97,14 @@ export default function DashboardPage() {
     if (isMountedRef.current) setTrendState((p) => ({ ...p, loading: true, error: null }));
     try {
       const res = await getTrend();
-      if (isMountedRef.current) setTrendState({ data: res.data?.trend || [], loading: false, error: null });
+      if (isMountedRef.current) {
+        setTrendState({
+          data: res.data?.trend || [],
+          attemptData: res.data?.attemptTrend || res.data?.trend || [],
+          loading: false,
+          error: null,
+        });
+      }
     } catch (err) {
       if (isMountedRef.current) setTrendState((p) => ({ ...p, loading: false, error: err }));
     }
@@ -125,18 +133,23 @@ export default function DashboardPage() {
   const fetchAdvancedData = useCallback(async () => {
     try {
       const res = await getAdvanced({ scope: 'all' });
-      if (isMountedRef.current && res?.data) {
-        setAdvancedData(res.data);
+      if (isMountedRef.current) {
+        setAdvancedData(res?.data || null);
       }
     } catch {
-      // Optional telemetry enrichment — fail silently without interrupting core cockpit
+      if (isMountedRef.current) {
+        setAdvancedData(null);
+      }
     }
   }, []);
 
-  const loadDashboard = useCallback(async () => {
-    if (isBusyRef.current) return;
+  const loadDashboard = useCallback(async ({ force = false } = {}) => {
+    if (isBusyRef.current && !force) return;
     isBusyRef.current = true;
-    if (isMountedRef.current) setIsRefreshing(true);
+    if (isMountedRef.current) {
+      setIsRefreshing(true);
+      setDayAnchorTick((t) => t + 1);
+    }
 
     try {
       await Promise.allSettled([
@@ -168,7 +181,7 @@ export default function DashboardPage() {
   const handleCreateProblem = async (problemData) => {
     await problemsApi.createProblem(problemData);
     showToast(`Added "${problemData.title}" to your collection`);
-    await Promise.allSettled([loadDashboard(), refreshNotifications?.()]);
+    await Promise.allSettled([loadDashboard({ force: true }), refreshNotifications?.()]);
   };
 
   // Inline practice attempt logging from Hero Mission or Revision Queue
@@ -177,7 +190,7 @@ export default function DashboardPage() {
     const problemTitle = quickLogItem.title;
     await problemsApi.createAttempt(quickLogItem.id, attemptData);
     showToast(`Logged practice for "${problemTitle}"`);
-    await Promise.allSettled([loadDashboard(), refreshNotifications?.()]);
+    await Promise.allSettled([loadDashboard({ force: true }), refreshNotifications?.()]);
   };
 
   const summary = summaryState.data;
@@ -228,7 +241,7 @@ export default function DashboardPage() {
     }, 0);
 
     return { currentStreak: streak, recent7Attempts: weeklySum, todayAttempts: todayCount };
-  }, [heatmapState.data]);
+  }, [heatmapState.data, dayAnchorTick]);
 
   const queueItems = revisionState.data || [];
   const topRevisionItem = queueItems.length > 0 ? queueItems[0] : null;
@@ -365,7 +378,9 @@ export default function DashboardPage() {
             dueCount={dueReviewCount}
             topItem={topRevisionItem}
             totalProblems={totalProblems}
-            loading={revisionState.loading && summaryState.loading}
+            loading={revisionState.loading || summaryState.loading || heatmapState.loading}
+            error={revisionState.error || summaryState.error || heatmapState.error}
+            onRetry={loadDashboard}
             onQuickLog={(item) => setQuickLogItem(item)}
             onAddProblem={() => setIsAddProblemOpen(true)}
           />
@@ -383,6 +398,7 @@ export default function DashboardPage() {
             firstTryAccuracyPct={advancedData?.accuracyMetrics?.firstTryAccuracyPct ?? null}
             avgSolveTimeMinutes={advancedData?.timeStats?.avgSolveTimeMinutes ?? null}
             trendData={trendState.data}
+            attemptTrendData={trendState.attemptData}
             loading={summaryState.loading}
             error={summaryState.error}
             onRetry={fetchSummaryData}

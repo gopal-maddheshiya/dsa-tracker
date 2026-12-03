@@ -72,14 +72,23 @@ export default function TelemetryMatrix({
   firstTryAccuracyPct = null,
   avgSolveTimeMinutes = null,
   trendData = [],
+  attemptTrendData = null,
   loading = false,
   error = null,
   onRetry = null,
 }) {
-  const sparkValues = useMemo(() => {
+  const solvedSparkValues = useMemo(() => {
     if (!Array.isArray(trendData) || trendData.length === 0) return [];
     return trendData.slice(-8).map((d) => Number(d?.count) || 0);
   }, [trendData]);
+
+  const attemptSparkValues = useMemo(() => {
+    const source = Array.isArray(attemptTrendData) && attemptTrendData.length > 0
+      ? attemptTrendData
+      : trendData;
+    if (!Array.isArray(source) || source.length === 0) return [];
+    return source.slice(-8).map((d) => Number(d?.count) || 0);
+  }, [attemptTrendData, trendData]);
 
   if (loading) {
     return (
@@ -120,7 +129,7 @@ export default function TelemetryMatrix({
   }
 
   const solvedSubtext =
-    typeof firstTryAccuracyPct === 'number' && firstTryAccuracyPct > 0
+    typeof firstTryAccuracyPct === 'number' && totalAttempted > 0
       ? `${firstTryAccuracyPct}% first-try`
       : totalProblems > 0
         ? `${(totalSolved / totalProblems).toFixed(1)}/problem`
@@ -177,7 +186,7 @@ export default function TelemetryMatrix({
               {totalAttempted}
             </span>
             <div className="block pb-0.5 shrink-0">
-              <MiniSparkline values={sparkValues} color="#06b6d4" id="attempts" />
+              <MiniSparkline values={attemptSparkValues} color="var(--accent-secondary)" id="attempts" />
             </div>
           </div>
 
@@ -203,11 +212,11 @@ export default function TelemetryMatrix({
               {totalSolved}
             </span>
             <div className="block pb-0.5 shrink-0">
-              <MiniSparkline values={sparkValues} color="#10b981" id="solved" />
+              <MiniSparkline values={solvedSparkValues} color="var(--easy)" id="solved" />
             </div>
           </div>
 
-          <div className="text-[10px] sm:text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-medium truncate">
+          <div className="text-[10px] sm:text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-medium truncate">
             {solvedSubtext}
           </div>
         </Link>

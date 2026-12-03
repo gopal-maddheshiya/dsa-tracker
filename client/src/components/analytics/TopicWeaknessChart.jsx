@@ -128,7 +128,7 @@ export default function TopicWeaknessChart({
               type="button"
               aria-pressed={sortMode === 'struggle'}
               onClick={() => setSortMode('struggle')}
-              className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono font-semibold transition-all cursor-pointer text-center ${
+              className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-[10.5px] sm:text-[11px] font-mono font-semibold transition-all cursor-pointer text-center whitespace-nowrap ${
                 sortMode === 'struggle'
                   ? 'bg-surface text-text shadow-xs border border-line/80'
                   : 'text-text-secondary hover:text-text border border-transparent'
@@ -140,7 +140,7 @@ export default function TopicWeaknessChart({
               type="button"
               aria-pressed={sortMode === 'practiced'}
               onClick={() => setSortMode('practiced')}
-              className={`px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-mono font-semibold transition-all cursor-pointer text-center ${
+              className={`px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-[10.5px] sm:text-[11px] font-mono font-semibold transition-all cursor-pointer text-center whitespace-nowrap ${
                 sortMode === 'practiced'
                   ? 'bg-surface text-text shadow-xs border border-line/80'
                   : 'text-text-secondary hover:text-text border border-transparent'
@@ -210,13 +210,17 @@ export default function TopicWeaknessChart({
                 sortMode === 'struggle'
                   ? `${struggled}/${total} struggled`
                   : `${cleanCount}/${total} steady`;
+              const rowTitle =
+                sortMode === 'struggle'
+                  ? `${item.topic}: ${struggled} struggled out of ${total} attempts (click to filter)`
+                  : `${item.topic}: ${cleanCount} clean/revisit out of ${total} attempts (click to filter)`;
 
               return (
                 <Link
                   key={item.topic}
                   to={`/problems?topic=${encodeURIComponent(item.topic)}`}
                   className="flex items-center gap-3 p-2.5 rounded-xl border border-transparent hover:border-line/60 hover:bg-surface-2/55 transition-all group min-w-0"
-                  title={`${item.topic}: ${struggled} struggled out of ${total} attempts (click to filter)`}
+                  title={rowTitle}
                 >
                   {/* Topic Icon Squircle */}
                   <div
@@ -244,7 +248,7 @@ export default function TopicWeaknessChart({
                     <div className="w-full h-1.5 rounded-full bg-surface-2 overflow-hidden border border-line-subtle/50">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${theme.barClass}`}
-                        style={{ width: `${barPct > 0 ? Math.max(5, barPct) : 3}%` }}
+                        style={{ width: `${barPct > 0 ? Math.max(5, barPct) : 0}%` }}
                       />
                     </div>
                   </div>

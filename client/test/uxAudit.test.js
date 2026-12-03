@@ -5,7 +5,7 @@ import parser from '@babel/parser';
 import traverseModule from '@babel/traverse';
 const traverse = traverseModule.default || traverseModule;
 import { getRevisionTimingState } from '../src/lib/revisionUtils.js';
-import { PLATFORM_NAMES } from '../src/lib/problemUtils.js';
+import { PLATFORM_NAMES, formatRelativeDate } from '../src/lib/problemUtils.js';
 
 // Polyfill localStorage in Node test environment
 global.localStorage = {
@@ -82,6 +82,13 @@ async function testUxAudit() {
   const platformsInCode = Object.keys(PLATFORM_NAMES).sort();
   assert.deepStrictEqual(platformsInCode, expectedPlatforms.sort(), 'Platform contract must match specification');
   console.log('✓ Platform enum contract consistency verified');
+
+  // 2b. Audit: formatRelativeDate safety for null, invalid, and future dates
+  assert.strictEqual(formatRelativeDate(null), '—');
+  assert.strictEqual(formatRelativeDate('not-a-valid-date'), '—');
+  const futureRes = formatRelativeDate(new Date(Date.now() + 5 * 86400 * 1000).toISOString());
+  assert.ok(!futureRes.includes('-'), `Future date must not show negative days (got ${futureRes})`);
+  console.log('✓ formatRelativeDate invalid & future date guards verified');
 
   // 3. Audit: URL Validation Regex Safety
   const URL_REGEX = /^https?:\/\/.+/i;

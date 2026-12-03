@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../../context/NotificationContext';
+import useFocusTrap from '../../hooks/useFocusTrap';
 import {
   Bell,
   CheckCheck,
@@ -44,6 +45,8 @@ export default function NotificationPopover({ align = 'right' }) {
   const [permissionNotice, setPermissionNotice] = useState(null);
   const popoverRef = useRef(null);
   const navigate = useNavigate();
+
+  useFocusTrap(popoverRef, isOpen);
 
   // Close on outside click or Escape
   useEffect(() => {
@@ -143,17 +146,17 @@ export default function NotificationPopover({ align = 'right' }) {
   const getNotificationIcon = (category, urgency) => {
     if (category === 'revisions') {
       if (urgency === 'high') {
-        return <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />;
+        return <AlertCircle className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />;
       }
-      return <RotateCw className="w-4 h-4 text-amber-500 shrink-0" />;
+      return <RotateCw className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />;
     }
     if (category === 'weakness') {
       return <AlertTriangle className="w-4 h-4 text-accent shrink-0" />;
     }
     if (category === 'daily') {
-      return <Flame className="w-4 h-4 text-emerald-500 shrink-0" />;
+      return <Flame className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />;
     }
-    return <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />;
+    return <Sparkles className="w-4 h-4 text-cyan-700 dark:text-cyan-400 shrink-0" />;
   };
 
   const getIconContainerStyle = (category, urgency) => {
@@ -171,7 +174,7 @@ export default function NotificationPopover({ align = 'right' }) {
       {/* Mobile Backdrop Overlay (dims and blurs screen behind popover) */}
       <div
         data-notification-backdrop="true"
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 sm:hidden animate-in fade-in duration-200"
+        className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 sm:hidden animate-fade-in duration-200"
         onClick={close}
         aria-hidden="true"
       />
@@ -179,12 +182,13 @@ export default function NotificationPopover({ align = 'right' }) {
       <div
         ref={popoverRef}
         role="dialog"
+        aria-modal="true"
         aria-label="Notifications"
         onMouseDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
         className={`fixed inset-x-3.5 top-[68px] z-50 max-h-[calc(100vh-140px)] flex flex-col max-w-md mx-auto sm:mx-0 sm:absolute sm:top-full sm:bottom-auto sm:mt-2.5 sm:w-[420px] sm:max-w-[calc(100vw-24px)] sm:max-h-[580px] ${
           align === 'right' ? 'sm:right-0 sm:left-auto' : 'sm:left-0 sm:right-auto'
-        } bg-surface/95 backdrop-blur-2xl border border-line rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden animate-in fade-in zoom-in-95 duration-150 select-none`}
+        } bg-surface border border-line rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden animate-fade-in select-none`}
       >
         {/* Mobile Drag Indicator Bar */}
         <div className="pt-2 pb-0.5 flex justify-center sm:hidden bg-surface-2/40">
@@ -206,7 +210,7 @@ export default function NotificationPopover({ align = 'right' }) {
                   {unreadCount} new
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-emerald-500 bg-emerald-500/10 border border-emerald-500/20">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
                   All caught up
                 </span>
               )}
@@ -224,6 +228,7 @@ export default function NotificationPopover({ align = 'right' }) {
             type="button"
             onClick={() => refreshNotifications()}
             title="Refresh notifications"
+            aria-label="Refresh notifications"
             className="p-1.5 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover transition-colors"
           >
             <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-accent' : ''}`} />
@@ -235,6 +240,7 @@ export default function NotificationPopover({ align = 'right' }) {
               type="button"
               onClick={markAllAsRead}
               title="Mark all as read"
+              aria-label="Mark all notifications as read"
               className="p-1.5 rounded-lg text-text-secondary hover:text-accent hover:bg-surface-hover transition-colors flex items-center gap-1 text-[11px]"
             >
               <CheckCheck className="w-3.5 h-3.5" />
@@ -246,6 +252,7 @@ export default function NotificationPopover({ align = 'right' }) {
             type="button"
             onClick={close}
             title="Close"
+            aria-label="Close notifications"
             className="p-1.5 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover transition-colors"
           >
             <X className="w-4 h-4" />
@@ -256,14 +263,14 @@ export default function NotificationPopover({ align = 'right' }) {
       {/* 2. Device Push Notification Banner */}
       {devicePermission === 'granted' ? (
         <div className="px-3.5 py-2 bg-emerald-500/10 border-b border-emerald-500/20 flex items-center justify-between gap-2 text-[11px]">
-          <div className="flex items-center gap-1.5 text-emerald-500 font-medium truncate">
+          <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium truncate">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Phone & lock screen alerts active</span>
           </div>
           <button
             type="button"
             onClick={sendTestDeviceNotification}
-            className="text-[10px] font-mono text-emerald-500 hover:text-emerald-400 underline underline-offset-2 shrink-0 transition-colors"
+            className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 hover:underline underline-offset-2 shrink-0 transition-colors"
             title="Send sample notification to phone"
           >
             Test alert
@@ -271,9 +278,9 @@ export default function NotificationPopover({ align = 'right' }) {
         </div>
       ) : devicePermission === 'denied' || permissionNotice ? (
         <div className="px-3.5 py-2.5 bg-rose-500/10 border-b border-rose-500/20 flex items-start gap-2.5 text-[11px]">
-          <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+          <AlertCircle className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <span className="font-semibold text-rose-400 block text-[11px]">
+            <span className="font-semibold text-rose-700 dark:text-rose-400 block text-[11px]">
               {permissionNotice || 'Notifications Blocked in Browser'}
             </span>
             <span className="text-[10px] text-muted block mt-0.5 leading-snug">
@@ -316,11 +323,11 @@ export default function NotificationPopover({ align = 'right' }) {
       ) : null}
 
       {/* 3. Category Filter Pills */}
-      <div className="px-3.5 py-2 border-b border-line/60 bg-surface/50 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+      <div className="px-3.5 py-2 border-b border-line/60 bg-surface/50 flex flex-wrap sm:flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none">
         <button
           type="button"
           onClick={() => setActiveTab('all')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all shrink-0 ${
+          className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-medium transition-all shrink-0 ${
             activeTab === 'all'
               ? 'bg-accent text-white shadow-xs'
               : 'text-text-secondary hover:text-text hover:bg-surface-2'
@@ -332,7 +339,7 @@ export default function NotificationPopover({ align = 'right' }) {
         <button
           type="button"
           onClick={() => setActiveTab('revisions')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all shrink-0 ${
+          className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-medium transition-all shrink-0 ${
             activeTab === 'revisions'
               ? 'bg-accent text-white shadow-xs'
               : 'text-text-secondary hover:text-text hover:bg-surface-2'
@@ -344,7 +351,7 @@ export default function NotificationPopover({ align = 'right' }) {
         <button
           type="button"
           onClick={() => setActiveTab('weakness')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all shrink-0 ${
+          className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-medium transition-all shrink-0 ${
             activeTab === 'weakness'
               ? 'bg-accent text-white shadow-xs'
               : 'text-text-secondary hover:text-text hover:bg-surface-2'
@@ -356,7 +363,7 @@ export default function NotificationPopover({ align = 'right' }) {
         <button
           type="button"
           onClick={() => setActiveTab('daily')}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all shrink-0 ${
+          className={`px-2 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-medium transition-all shrink-0 ${
             activeTab === 'daily'
               ? 'bg-accent text-white shadow-xs'
               : 'text-text-secondary hover:text-text hover:bg-surface-2'
@@ -408,9 +415,9 @@ export default function NotificationPopover({ align = 'right' }) {
                   <span
                     className={`text-[9px] font-mono font-bold tracking-wider uppercase px-1.5 py-0.5 rounded ${
                       notif.urgency === 'high'
-                        ? 'bg-rose-500/15 text-rose-400'
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
                         : notif.category === 'weakness'
-                        ? 'bg-amber-500/15 text-amber-400'
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
                         : 'bg-surface-2 text-muted'
                     }`}
                   >
@@ -452,7 +459,8 @@ export default function NotificationPopover({ align = 'right' }) {
                 type="button"
                 onClick={() => dismiss(notif.id)}
                 title="Dismiss"
-                className="absolute top-3 right-3 p-1.5 rounded-lg text-muted hover:text-text hover:bg-surface-2 transition-colors opacity-80 sm:opacity-0 sm:group-hover:opacity-100 touch-manipulation"
+                aria-label={`Dismiss ${notif.title}`}
+                className="absolute top-3 right-3 p-1.5 rounded-lg text-muted hover:text-text hover:bg-surface-2 transition-colors opacity-80 sm:opacity-0 sm:group-hover:opacity-100 touch-manipulation sm:focus-visible:opacity-100"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -479,7 +487,7 @@ export default function NotificationPopover({ align = 'right' }) {
           <button
             type="button"
             onClick={clearAll}
-            className="text-muted hover:text-rose-400 font-mono transition-colors"
+            className="text-muted hover:text-rose-700 dark:hover:text-rose-400 font-mono transition-colors"
           >
             Clear all
           </button>

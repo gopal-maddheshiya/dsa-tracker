@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Settings as SettingsIcon,
   Moon,
@@ -50,6 +50,20 @@ export default function SettingsPage() {
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [exportFeedback, setExportFeedback] = useState({ type: '', message: '' });
 
+  const algoTimerRef = useRef(null);
+  const passwordTimerRef = useRef(null);
+  const exportTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (algoTimerRef.current) clearTimeout(algoTimerRef.current);
+      if (passwordTimerRef.current) clearTimeout(passwordTimerRef.current);
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
+    };
+  }, []);
+
+  const hasExistingPassword = user?.hasPassword !== false;
+
   // Sync state if user changes
   useEffect(() => {
     if (user) {
@@ -70,7 +84,8 @@ export default function SettingsPage() {
         reviewPreset,
       });
       setAlgoFeedback({ type: 'success', message: 'Preferences updated successfully!' });
-      setTimeout(() => setAlgoFeedback({ type: '', message: '' }), 4000);
+      if (algoTimerRef.current) clearTimeout(algoTimerRef.current);
+      algoTimerRef.current = setTimeout(() => setAlgoFeedback({ type: '', message: '' }), 4000);
     } catch (err) {
       setAlgoFeedback({
         type: 'error',
@@ -81,12 +96,12 @@ export default function SettingsPage() {
     }
   };
 
-  // Handle password change
+  // Handle password change or initial password setup (Google OAuth accounts)
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setPasswordFeedback({ type: '', message: '' });
 
-    if (!currentPassword) {
+    if (hasExistingPassword && !currentPassword) {
       setPasswordFeedback({ type: 'error', message: 'Please enter your current password.' });
       return;
     }
@@ -103,19 +118,26 @@ export default function SettingsPage() {
 
     setPasswordSaving(true);
     try {
-      await updateProfile({
-        currentPassword,
-        newPassword,
+      const payload = { newPassword };
+      if (hasExistingPassword) {
+        payload.currentPassword = currentPassword;
+      }
+      await updateProfile(payload);
+      setPasswordFeedback({
+        type: 'success',
+        message: hasExistingPassword
+          ? 'Password updated successfully!'
+          : 'Account password created successfully!',
       });
-      setPasswordFeedback({ type: 'success', message: 'Password updated successfully!' });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setTimeout(() => setPasswordFeedback({ type: '', message: '' }), 4000);
+      if (passwordTimerRef.current) clearTimeout(passwordTimerRef.current);
+      passwordTimerRef.current = setTimeout(() => setPasswordFeedback({ type: '', message: '' }), 4000);
     } catch (err) {
       setPasswordFeedback({
         type: 'error',
-        message: err?.response?.data?.message || err?.message || 'Failed to change password.',
+        message: err?.response?.data?.message || err?.message || 'Failed to update password.',
       });
     } finally {
       setPasswordSaving(false);
@@ -135,11 +157,12 @@ export default function SettingsPage() {
         settings: { dailyGoal, reviewPreset, theme },
         problems: res.data?.problems || [],
       };
-      const dataStr =
-        'data:text/json;charset=utf-8,' +
-        encodeURIComponent(JSON.stringify(exportPayload, null, 2));
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+        type: 'application/json;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
       const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute('href', dataStr);
+      downloadAnchor.setAttribute('href', url);
       downloadAnchor.setAttribute(
         'download',
         `dsa-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`
@@ -147,9 +170,11 @@ export default function SettingsPage() {
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportFeedback({ type: 'success', message: 'JSON backup downloaded successfully!' });
-      setTimeout(() => setExportFeedback({ type: '', message: '' }), 4000);
-    } catch (err) {
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = setTimeout(() => setExportFeedback({ type: '', message: '' }), 4000);
+    } catch {
       setExportFeedback({ type: 'error', message: 'Failed to export JSON backup.' });
     } finally {
       setIsExportingJson(false);
@@ -172,29 +197,45 @@ export default function SettingsPage() {
       const headers = [
         'Title',
         'Difficulty',
-        'Topic',
+        'Topics',
         'Status',
         'Platform',
-        'Solve Time (Mins)',
-        'Revision Count',
-        'Created At',
-        'Notes',
+        'Latest Time (Mins)',
+        'Attempts Count',
+        'Last Attempted At',
+        'Latest Notes',
+        'URL',
       ];
 
       const csvRows = [
         headers.join(','),
         ...problems.map((p) => {
-          const escape = (str) => `"${(str || '').toString().replace(/"/g, '""')}"`;
+          const escape = (str) => `"${(str ?? '').toString().replace(/"/g, '""')}"`;
+          const topicsStr = Array.isArray(p.topics) ? p.topics.join('; ') : '';
+          const latestStatus = p.latestAttempt?.status || 'not_attempted';
+          const latestTime =
+            p.latestAttempt?.timeTakenMinutes !== null &&
+            p.latestAttempt?.timeTakenMinutes !== undefined
+              ? p.latestAttempt.timeTakenMinutes
+              : '';
+          const lastAttemptedStr = p.latestAttempt?.attemptedAt
+            ? new Date(p.latestAttempt.attemptedAt).toLocaleDateString()
+            : '';
+          const latestNotes = p.latestAttempt?.notes
+            ? p.latestAttempt.notes.replace(/\r?\n/g, ' ')
+            : '';
+
           return [
             escape(p.title),
             escape(p.difficulty),
-            escape(p.topic),
-            escape(p.status),
+            escape(topicsStr),
+            escape(latestStatus),
             escape(p.platform),
-            p.solveTimeMinutes || 0,
-            p.revisionCount || 0,
-            escape(p.createdAt ? new Date(p.createdAt).toLocaleDateString() : ''),
-            escape(p.notes ? p.notes.replace(/\n/g, ' ') : ''),
+            latestTime,
+            p.attemptCount || 0,
+            escape(lastAttemptedStr),
+            escape(latestNotes),
+            escape(p.link),
           ].join(',');
         }),
       ];
@@ -210,10 +251,11 @@ export default function SettingsPage() {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportFeedback({ type: 'success', message: 'CSV log exported successfully!' });
-      setTimeout(() => setExportFeedback({ type: '', message: '' }), 4000);
-    } catch (err) {
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = setTimeout(() => setExportFeedback({ type: '', message: '' }), 4000);
+    } catch {
       setExportFeedback({ type: 'error', message: 'Failed to export CSV file.' });
     } finally {
       setIsExportingCsv(false);
@@ -324,9 +366,10 @@ export default function SettingsPage() {
         <form onSubmit={handleSaveAlgoSettings} className="space-y-6">
           {algoFeedback.message && (
             <div
+              role="status"
               className={`p-3.5 rounded-xl border flex items-center gap-3 text-xs ${algoFeedback.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                  : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
+                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                  : 'bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400'
                 }`}
             >
               {algoFeedback.type === 'success' ? (
@@ -449,17 +492,21 @@ export default function SettingsPage() {
         <div className="p-4 sm:p-5 rounded-xl border border-line bg-surface-2/60 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs sm:text-sm font-bold text-text">
                   Browser & Mobile Push Notifications
                 </span>
                 {devicePermission === 'granted' ? (
-                  <span className="text-[10px] font-semibold text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/20">
+                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/20">
                     Active
                   </span>
                 ) : devicePermission === 'denied' ? (
-                  <span className="text-[10px] font-semibold text-rose-400 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/20">
+                  <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/20">
                     Blocked
+                  </span>
+                ) : devicePermission === 'unsupported' ? (
+                  <span className="text-[10px] font-semibold text-muted px-2 py-0.5 rounded-full bg-surface-2 border border-line">
+                    Unsupported
                   </span>
                 ) : (
                   <span className="text-[10px] font-semibold text-muted px-2 py-0.5 rounded-full bg-surface-2 border border-line">
@@ -477,7 +524,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={sendTestDeviceNotification}
-                  className="px-3.5 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-semibold text-xs hover:bg-emerald-500/20 active:scale-95 transition-all shadow-xs"
+                  className="px-3.5 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold text-xs hover:bg-emerald-500/20 active:scale-95 transition-all shadow-xs"
                 >
                   Send Test Notification
                 </button>
@@ -489,9 +536,13 @@ export default function SettingsPage() {
                 >
                   Enable Phone Alerts
                 </button>
-              ) : (
+              ) : devicePermission === 'denied' ? (
                 <span className="text-[11px] text-muted font-mono">
                   Unblock in browser URL bar settings
+                </span>
+              ) : (
+                <span className="text-[11px] text-muted font-mono">
+                  Not supported in this browser or context
                 </span>
               )}
             </div>
@@ -527,9 +578,10 @@ export default function SettingsPage() {
         <form onSubmit={handleChangePassword} className="space-y-4">
           {passwordFeedback.message && (
             <div
+              role="status"
               className={`p-3.5 rounded-xl border flex items-center gap-3 text-xs ${passwordFeedback.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                  : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
+                  ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                  : 'bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400'
                 }`}
             >
               {passwordFeedback.type === 'success' ? (
@@ -541,37 +593,46 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {/* Current Password */}
-          <div>
-            <label className="block text-xs font-semibold text-text mb-1.5">
-              Current Password
-            </label>
-            <div className="relative">
-              <input
-                type={showCurrentPassword ? 'text' : 'password'}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-                className="w-full bg-surface-2 border border-line rounded-xl px-3.5 py-2.5 pr-10 text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-all"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-text"
-              >
-                {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+          {/* Current Password (omitted when Google account has no password set yet) */}
+          {hasExistingPassword ? (
+            <div>
+              <label htmlFor="settings-current-password" className="block text-xs font-semibold text-text mb-1.5">
+                Current Password
+              </label>
+              <div className="relative">
+                <input
+                  id="settings-current-password"
+                  type={showCurrentPassword ? 'text' : 'password'}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter current password"
+                  className="w-full bg-surface-2 border border-line rounded-xl px-3.5 py-2.5 pr-10 text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-text"
+                >
+                  {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <p className="text-xs text-text-secondary bg-surface-2/70 border border-line rounded-xl px-3.5 py-2.5">
+              Signed in via Google OAuth. You can set an account password below for direct email sign-in.
+            </p>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* New Password */}
             <div>
-              <label className="block text-xs font-semibold text-text mb-1.5">
+              <label htmlFor="settings-new-password" className="block text-xs font-semibold text-text mb-1.5">
                 New Password
               </label>
               <div className="relative">
                 <input
+                  id="settings-new-password"
                   type={showNewPassword ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -581,6 +642,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setShowNewPassword(!showNewPassword)}
+                  aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-text"
                 >
                   {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -590,11 +652,12 @@ export default function SettingsPage() {
 
             {/* Confirm Password */}
             <div>
-              <label className="block text-xs font-semibold text-text mb-1.5">
+              <label htmlFor="settings-confirm-password" className="block text-xs font-semibold text-text mb-1.5">
                 Confirm New Password
               </label>
               <div className="relative">
                 <input
+                  id="settings-confirm-password"
                   type={showConfirmPassword ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -604,6 +667,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-text"
                 >
                   {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -615,7 +679,7 @@ export default function SettingsPage() {
           <div className="flex justify-end pt-2">
             <button
               type="submit"
-              disabled={passwordSaving || !currentPassword || !newPassword}
+              disabled={passwordSaving || (hasExistingPassword && !currentPassword) || !newPassword}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface-2 border border-line text-text hover:border-accent hover:text-accent font-semibold text-xs active:scale-95 transition-all shadow-xs disabled:opacity-40"
             >
               {passwordSaving ? (
@@ -626,7 +690,7 @@ export default function SettingsPage() {
               ) : (
                 <>
                   <KeyRound className="w-3.5 h-3.5" />
-                  <span>Update Password</span>
+                  <span>{hasExistingPassword ? 'Update Password' : 'Set Password'}</span>
                 </>
               )}
             </button>
@@ -650,9 +714,10 @@ export default function SettingsPage() {
 
         {exportFeedback.message && (
           <div
+            role="status"
             className={`p-3.5 rounded-xl border flex items-center gap-3 text-xs mb-4 ${exportFeedback.type === 'success'
-                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
-                : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
+                ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                : 'bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400'
               }`}
           >
             {exportFeedback.type === 'success' ? (
@@ -673,7 +738,7 @@ export default function SettingsPage() {
                 <span className="text-xs font-bold text-text">Full JSON Backup</span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed">
-                Contains complete problem schemas, tags, notes, Leitner box indices, and settings.
+                Contains problem metadata, topic tags, links, latest attempt status & notes, and your workspace settings.
               </p>
             </div>
             <button
@@ -700,7 +765,7 @@ export default function SettingsPage() {
           <div className="p-4 rounded-xl border border-line bg-surface-2 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2.5 mb-1.5">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span className="text-xs font-bold text-text">CSV Spreadsheet</span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed">
@@ -711,7 +776,7 @@ export default function SettingsPage() {
               type="button"
               onClick={handleExportCsv}
               disabled={isExportingCsv}
-              className="mt-4 flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface border border-line hover:border-emerald-500 hover:text-emerald-400 text-xs font-semibold text-text transition-all active:scale-95 disabled:opacity-50"
+              className="mt-4 flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-surface border border-line hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400 text-xs font-semibold text-text transition-all active:scale-95 disabled:opacity-50"
             >
               {isExportingCsv ? (
                 <>
@@ -741,7 +806,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={logout}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition-all active:scale-95 shrink-0"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 text-xs font-semibold transition-all active:scale-95 shrink-0"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out of Account</span>

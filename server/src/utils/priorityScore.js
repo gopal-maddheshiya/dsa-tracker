@@ -1,20 +1,56 @@
 /**
  * Revision Intervals and Struggle Weights for Leitner-inspired spaced repetition.
  */
-const REVISION_CONFIG = {
-  solved: {
-    intervalDays: 14,
-    struggleWeight: 0,
+const PRESET_CONFIGS = {
+  balanced: {
+    solved: {
+      intervalDays: 14,
+      struggleWeight: 0,
+    },
+    revisit_needed: {
+      intervalDays: 5,
+      struggleWeight: 1,
+    },
+    struggled: {
+      intervalDays: 2,
+      struggleWeight: 2,
+    },
   },
-  revisit_needed: {
-    intervalDays: 5,
-    struggleWeight: 1,
+  aggressive: {
+    solved: {
+      intervalDays: 7,
+      struggleWeight: 0,
+    },
+    revisit_needed: {
+      intervalDays: 2,
+      struggleWeight: 1.5,
+    },
+    struggled: {
+      intervalDays: 1,
+      struggleWeight: 2.5,
+    },
   },
-  struggled: {
-    intervalDays: 2,
-    struggleWeight: 2,
+  relaxed: {
+    solved: {
+      intervalDays: 30,
+      struggleWeight: 0,
+    },
+    revisit_needed: {
+      intervalDays: 10,
+      struggleWeight: 0.75,
+    },
+    struggled: {
+      intervalDays: 5,
+      struggleWeight: 1.5,
+    },
   },
 };
+
+const REVISION_CONFIG = PRESET_CONFIGS.balanced;
+
+function getRevisionConfig(reviewPreset = 'balanced') {
+  return PRESET_CONFIGS[reviewPreset] || PRESET_CONFIGS.balanced;
+}
 
 /**
  * Calculates priority score for spaced-repetition revision.
@@ -23,19 +59,30 @@ const REVISION_CONFIG = {
  * @param {string} latestStatus - 'solved' | 'revisit_needed' | 'struggled'
  * @param {Date | string} lastAttemptedAt - Timestamp of the most recent practice attempt
  * @param {Date | string} [referenceTime=new Date()] - Reference timestamp for elapsed calculation
+ * @param {'balanced'|'aggressive'|'relaxed'} [reviewPreset='balanced'] - User's spaced repetition preset
  * @returns {{
  *   daysSinceLastAttempt: number,
  *   intervalDays: number,
  *   struggleWeight: number,
- *   priorityScore: number
+ *   priorityScore: number,
+ *   isCoolingDown: boolean,
+ *   cooldownHoursRemaining: number
  * }}
  */
-function calculatePriorityScore(latestStatus, lastAttemptedAt, referenceTime = new Date()) {
+function calculatePriorityScore(
+  latestStatus,
+  lastAttemptedAt,
+  referenceTime = new Date(),
+  reviewPreset = 'balanced'
+) {
   const normStatus = (latestStatus || 'revisit_needed').toLowerCase();
-  const config = REVISION_CONFIG[normStatus] || REVISION_CONFIG.revisit_needed;
+  const presetTable = getRevisionConfig(reviewPreset);
+  const config = presetTable[normStatus] || presetTable.revisit_needed;
 
-  const now = new Date(referenceTime);
-  const attemptedAt = new Date(lastAttemptedAt);
+  const parsedNow = new Date(referenceTime);
+  const now = Number.isNaN(parsedNow.getTime()) ? new Date() : parsedNow;
+  const parsedAttemptedAt = new Date(lastAttemptedAt);
+  const attemptedAt = Number.isNaN(parsedAttemptedAt.getTime()) ? now : parsedAttemptedAt;
 
   // Elapsed milliseconds between reference time and attempt timestamp
   const diffMs = now.getTime() - attemptedAt.getTime();
@@ -45,7 +92,7 @@ function calculatePriorityScore(latestStatus, lastAttemptedAt, referenceTime = n
   const daysSinceLastAttempt = Math.round(rawDays * 100) / 100;
 
   // Compute exact priority score
-  const rawScore = (rawDays / config.intervalDays) + config.struggleWeight;
+  const rawScore = rawDays / config.intervalDays + config.struggleWeight;
   const priorityScore = Math.round(rawScore * 10000) / 10000;
 
   // 12-hour resting window cooldown check
@@ -67,6 +114,8 @@ function calculatePriorityScore(latestStatus, lastAttemptedAt, referenceTime = n
 }
 
 module.exports = {
+  PRESET_CONFIGS,
   REVISION_CONFIG,
+  getRevisionConfig,
   calculatePriorityScore,
 };

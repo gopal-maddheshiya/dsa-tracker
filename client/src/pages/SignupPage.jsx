@@ -24,7 +24,10 @@ export default function SignupPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const destination = location.state?.from?.pathname || '/dashboard';
+  const from = location.state?.from;
+  const destination = from
+    ? `${from.pathname || '/dashboard'}${from.search || ''}${from.hash || ''}`
+    : '/dashboard';
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -120,10 +123,10 @@ export default function SignupPage() {
         {/* Divider */}
         <div className="relative my-3">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-line/70" />
+            <div className="w-full border-t border-white/[0.1]" />
           </div>
-          <div className="relative flex justify-center text-[10px] font-mono text-muted uppercase tracking-wider">
-            <span className="bg-surface px-2.5 rounded-full">or sign up with email</span>
+          <div className="relative flex justify-center text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
+            <span className="bg-[#141418]/90 border border-white/[0.08] px-3 rounded-full">or sign up with email</span>
           </div>
         </div>
 
@@ -132,7 +135,7 @@ export default function SignupPage() {
           <div>
             <label
               htmlFor="name"
-              className="block text-xs font-medium text-text-secondary mb-1.5"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
             >
               Full name
             </label>
@@ -145,13 +148,15 @@ export default function SignupPage() {
               placeholder="Ada Lovelace"
               disabled={submitting}
               autoComplete="name"
-              className={`w-full h-9 px-3 text-xs bg-bg/80 border rounded-lg text-text placeholder:text-muted focus:outline-none focus:ring-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${fieldErrors.name
-                  ? 'border-danger focus:border-danger focus:ring-danger'
-                  : 'border-line focus:border-accent focus:ring-accent'
+              aria-invalid={Boolean(fieldErrors.name) || undefined}
+              aria-describedby={fieldErrors.name ? 'signup-name-error' : undefined}
+              className={`w-full h-10 px-3 text-xs bg-black/40 border rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${fieldErrors.name
+                  ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/20'
+                  : 'border-white/[0.12] hover:border-white/[0.2] focus:border-amber-500/70 focus:ring-amber-500/20'
                 }`}
             />
             {fieldErrors.name && (
-              <p className="mt-1 text-[11px] text-danger font-medium">
+              <p id="signup-name-error" className="mt-1 text-[11px] text-rose-400 font-medium">
                 {fieldErrors.name}
               </p>
             )}
@@ -161,7 +166,7 @@ export default function SignupPage() {
           <div>
             <label
               htmlFor="email"
-              className="block text-xs font-medium text-text-secondary mb-1.5"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
             >
               Email address
             </label>
@@ -174,13 +179,15 @@ export default function SignupPage() {
               placeholder="developer@example.com"
               disabled={submitting}
               autoComplete="email"
-              className={`w-full h-9 px-3 text-xs bg-bg/80 border rounded-lg text-text placeholder:text-muted focus:outline-none focus:ring-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${fieldErrors.email
-                  ? 'border-danger focus:border-danger focus:ring-danger'
-                  : 'border-line focus:border-accent focus:ring-accent'
+              aria-invalid={Boolean(fieldErrors.email) || undefined}
+              aria-describedby={fieldErrors.email ? 'signup-email-error' : undefined}
+              className={`w-full h-10 px-3 text-xs bg-black/40 border rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${fieldErrors.email
+                  ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/20'
+                  : 'border-white/[0.12] hover:border-white/[0.2] focus:border-amber-500/70 focus:ring-amber-500/20'
                 }`}
             />
             {fieldErrors.email && (
-              <p className="mt-1 text-[11px] text-danger font-medium">
+              <p id="signup-email-error" className="mt-1 text-[11px] text-rose-400 font-medium">
                 {fieldErrors.email}
               </p>
             )}
@@ -191,11 +198,11 @@ export default function SignupPage() {
             <div className="flex justify-between items-center mb-1.5">
               <label
                 htmlFor="password"
-                className="block text-xs font-medium text-text-secondary"
+                className="block text-xs font-medium text-zinc-300"
               >
                 Password
               </label>
-              <span className="text-[10px] font-mono text-muted">Min. 6 characters</span>
+              <span className="text-[10px] font-mono text-zinc-400">Min. 6 characters</span>
             </div>
             <PasswordInput
               id="password"
@@ -205,14 +212,16 @@ export default function SignupPage() {
               placeholder="••••••••"
               disabled={submitting}
               autoComplete="new-password"
-              className={
+              ariaInvalid={Boolean(fieldErrors.password)}
+              ariaDescribedBy={fieldErrors.password ? 'signup-password-error' : undefined}
+              className={`rounded-xl bg-black/40 text-white placeholder:text-zinc-500 ${
                 fieldErrors.password
-                  ? 'border-danger focus:border-danger focus:ring-danger'
-                  : ''
-              }
+                  ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/20'
+                  : 'border-white/[0.12] hover:border-white/[0.2] focus:border-amber-500/70 focus:ring-amber-500/20'
+              }`}
             />
             {fieldErrors.password && (
-              <p className="mt-1 text-[11px] text-danger font-medium">
+              <p id="signup-password-error" className="mt-1 text-[11px] text-rose-400 font-medium">
                 {fieldErrors.password}
               </p>
             )}
@@ -222,7 +231,7 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-9 px-4 text-xs font-medium bg-accent hover:bg-accent-hover active:scale-[0.99] text-white rounded-lg transition-all duration-150 shadow-xs flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-bg mt-1"
+            className="w-full h-10 px-4 text-xs sm:text-sm font-semibold bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 active:scale-[0.99] text-white rounded-xl transition-all duration-150 shadow-[0_4px_20px_rgba(249,115,22,0.3)] flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-amber-500/50 mt-1"
           >
             {submitting ? (
               <>
@@ -236,12 +245,12 @@ export default function SignupPage() {
         </form>
 
         {/* Switch to Login */}
-        <div className="pt-3 border-t border-line/70 text-center text-xs text-text-secondary">
+        <div className="pt-3 border-t border-white/[0.08] text-center text-xs text-zinc-400">
           Already have an account?{' '}
           <Link
             to="/login"
             state={{ from: location.state?.from }}
-            className="text-accent hover:underline font-medium"
+            className="text-amber-400 hover:text-amber-300 hover:underline font-medium"
           >
             Sign in
           </Link>

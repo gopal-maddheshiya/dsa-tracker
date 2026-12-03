@@ -15,6 +15,8 @@ export default function PasswordInput({
   autoComplete = 'current-password',
   className = '',
   leftIcon = null,
+  ariaInvalid = false,
+  ariaDescribedBy = undefined,
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -35,8 +37,9 @@ export default function PasswordInput({
         disabled={disabled}
         required={required}
         autoComplete={autoComplete}
-        className={`w-full ${leftIcon ? 'pl-10' : 'px-3.5'} pr-10 text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${className || 'h-10 bg-bg border border-line rounded-md text-text placeholder:text-muted focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent'
-          }`}
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy || undefined}
+        className={`w-full h-10 bg-bg border border-line rounded-md text-text placeholder:text-muted ${leftIcon ? 'pl-10' : 'px-3.5'} pr-10 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
       />
       <button
         type="button"
@@ -44,7 +47,7 @@ export default function PasswordInput({
         disabled={disabled}
         aria-label={showPassword ? 'Hide password' : 'Show password'}
         title={showPassword ? 'Hide password' : 'Show password'}
-        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-white transition-colors focus:outline-none cursor-pointer"
+        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-100 rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
       >
         {showPassword ? (
           <EyeOff className="w-4 h-4" />

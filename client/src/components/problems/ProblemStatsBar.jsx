@@ -59,10 +59,8 @@ export default function ProblemStatsBar({
   if (total === 0) return null;
 
   const solvedCount = problems.filter((p) => p.latestAttempt?.status === 'solved').length;
-  const reviewCount = problems.filter((p) => {
-    const s = p.latestAttempt?.status;
-    return s === 'revisit_needed' || s === 'struggled';
-  }).length;
+  const reviewCount = problems.filter((p) => p.latestAttempt?.status === 'revisit_needed').length;
+  const struggledCount = problems.filter((p) => p.latestAttempt?.status === 'struggled').length;
   const unattemptedCount = problems.filter((p) => !p.latestAttempt).length;
 
   const easyCount = problems.filter((p) => p.difficulty === 'easy').length;
@@ -103,7 +101,12 @@ export default function ProblemStatsBar({
       statusValue: 'revisit_needed',
       label: 'Needs Review',
       value: reviewCount,
-      subtext: reviewCount > 0 ? 'Requires rehearsal' : 'All clear',
+      subtext:
+        struggledCount > 0
+          ? `${struggledCount} struggled also pending`
+          : reviewCount > 0
+          ? 'Requires rehearsal'
+          : 'All clear',
       icon: RotateCw,
       colorClass: 'text-amber-600 dark:text-amber-400',
       activeBorder: 'ring-1 ring-amber-500/40 border-amber-500/60',
@@ -142,24 +145,31 @@ export default function ProblemStatsBar({
                 key={c.id}
                 type="button"
                 onClick={() => onStatusSelect?.(isSelected && c.statusValue !== '' ? '' : c.statusValue)}
-                className={`px-1 py-1 rounded-lg transition-all active:scale-95 cursor-pointer ${
-                  isSelected ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2/50'
-                }`}
+                className={`px-1 py-1 rounded-lg transition-all active:scale-95 cursor-pointer ${isSelected ? 'bg-surface-2 font-semibold' : 'hover:bg-surface-2/50'
+                  }`}
               >
                 <span className="text-[9px] font-mono uppercase text-text-secondary tracking-wider block truncate">
                   {c.id === 'all'
                     ? 'Total'
                     : c.id === 'review'
-                    ? 'Review'
-                    : c.id === 'unattempted'
-                    ? 'Untried'
-                    : c.label}
+                      ? 'Review'
+                      : c.id === 'unattempted'
+                        ? 'Untried'
+                        : c.label}
                 </span>
                 <span className={`text-lg font-bold font-mono block my-0.5 tabular-nums ${c.colorClass}`}>
                   {c.value}
                 </span>
                 <span className="text-[9px] text-muted block truncate font-mono">
-                  {c.id === 'solved' ? `${solvedPct}%` : c.subtext.split(' ')[0]}
+                  {c.id === 'all'
+                    ? `${easyCount}/${mediumCount}/${hardCount}`
+                    : c.id === 'solved'
+                    ? `${solvedPct}%`
+                    : c.id === 'review'
+                    ? reviewCount > 0
+                      ? `${reviewCount} due`
+                      : 'Clear'
+                    : `${total - unattemptedCount} tried`}
                 </span>
               </button>
             );
@@ -167,8 +177,8 @@ export default function ProblemStatsBar({
         </div>
       </div>
 
-      {/* Desktop & Tablet 4-Card Grid (>= sm: 2x2 through 1024px laptop, 4-col on xl+) */}
-      <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      {/* Desktop & Tablet 4-Card Grid (>= sm) */}
+      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {cards.map((c) => {
           const Icon = c.icon;
           const isSelected =
@@ -178,9 +188,8 @@ export default function ProblemStatsBar({
               key={c.id}
               type="button"
               onClick={() => onStatusSelect?.(isSelected && c.statusValue !== '' ? '' : c.statusValue)}
-              className={`stat-kpi-card p-3.5 rounded-2xl specular-card specular-card-hover text-left transition-all duration-150 active:scale-[0.99] flex flex-col justify-between min-h-[88px] cursor-pointer ${
-                c.borderTop
-              } ${isSelected ? c.activeBorder : ''}`}
+              className={`stat-kpi-card p-3.5 rounded-2xl specular-card specular-card-hover text-left transition-all duration-150 active:scale-[0.99] flex flex-col justify-between min-h-[88px] cursor-pointer ${c.borderTop
+                } ${isSelected ? c.activeBorder : ''}`}
             >
               <div className="flex items-center justify-between w-full gap-2">
                 <span className="text-xs font-medium text-text-secondary tracking-wide flex items-center gap-1.5 truncate">

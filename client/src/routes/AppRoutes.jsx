@@ -58,15 +58,17 @@ export default function AppRoutes() {
             </Suspense>
           }
         />
-        <Route
-          path="/reset-password"
-          element={
-            <Suspense fallback={<AuthLoader />}>
-              <ResetPasswordPage />
-            </Suspense>
-          }
-        />
       </Route>
+
+      {/* Password reset stays accessible cleanly while transition confirmation displays */}
+      <Route
+        path="/reset-password"
+        element={
+          <Suspense fallback={<AuthLoader />}>
+            <ResetPasswordPage />
+          </Suspense>
+        }
+      />
 
       {/* Main Application Shell (Guarded) */}
       <Route element={<ProtectedRoute />}>

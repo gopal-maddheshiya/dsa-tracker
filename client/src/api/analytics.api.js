@@ -1,5 +1,14 @@
 import apiClient from './client.js';
 
+function getClientTimeZone() {
+  try {
+    if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    }
+  } catch (_) {}
+  return 'UTC';
+}
+
 /**
  * Analytics API Module
  * Encapsulates all backend analytics endpoints for the DSA Tracker cockpit.
@@ -20,10 +29,12 @@ export const analyticsApi = {
   },
 
   /**
-   * Fetch weekly practice trend of solved attempts over time
+   * Fetch weekly practice trend of solved & total attempts over time
    */
-  getTrend: () => {
-    return apiClient.get('/analytics/trend');
+  getTrend: (params = {}) => {
+    return apiClient.get('/analytics/trend', {
+      params: { tz: getClientTimeZone(), ...params },
+    });
   },
 
   /**
@@ -32,13 +43,9 @@ export const analyticsApi = {
    * @param {Object} [params] - Optional query parameters
    */
   getHeatmap: (params = {}) => {
-    let tz = 'UTC';
-    try {
-      if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
-        tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      }
-    } catch (_) {}
-    return apiClient.get('/analytics/heatmap', { params: { tz, ...params } });
+    return apiClient.get('/analytics/heatmap', {
+      params: { tz: getClientTimeZone(), ...params },
+    });
   },
 
   /**
@@ -54,7 +61,9 @@ export const analyticsApi = {
    * @param {Object} [params] - Optional query parameters (e.g. scope: '30d' | '90d' | 'all')
    */
   getAdvanced: (params = {}) => {
-    return apiClient.get('/analytics/advanced', { params });
+    return apiClient.get('/analytics/advanced', {
+      params: { tz: getClientTimeZone(), ...params },
+    });
   },
 };
 

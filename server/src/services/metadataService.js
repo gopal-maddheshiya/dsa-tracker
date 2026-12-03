@@ -1,9 +1,124 @@
 /**
  * Problem Metadata Extraction Service
- * Fetches real problem details (title, difficulty, topics, platform) from external URLs.
+ * Fetches real problem details (title, difficulty, topics, platform) from external URLs
+ * with strict SSRF validation, manual redirect verification, and response size bounds.
  */
 
+const dns = require('dns').promises;
+const net = require('net');
+
 const DEFAULT_TIMEOUT_MS = 7000;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB cap
+const MAX_REDIRECTS = 3;
+const CODEFORCES_CACHE_TTL_MS = 15 * 60 * 1000;
+
+let codeforcesCache = {
+  fetchedAt: 0,
+  problems: null,
+};
+
+function isPrivateOrBlockedIp(ip) {
+  if (!ip) return true;
+  let normalized = ip.toLowerCase();
+  if (normalized.startsWith('::ffff:')) {
+    normalized = normalized.slice(7);
+  }
+
+  const version = net.isIP(normalized);
+  if (version === 4) {
+    const parts = normalized.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0) return true; // 0.0.0.0/8
+    if (a === 10) return true; // RFC1918
+    if (a === 127) return true; // Loopback
+    if (a === 169 && b === 254) return true; // Link-local / cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+    if (a === 192 && b === 168) return true; // RFC1918
+    if (a === 100 && b >= 64 && b <= 127) return true; // Carrier-grade NAT
+    if (a >= 224) return true; // Multicast / reserved
+    return false;
+  }
+
+  if (version === 6) {
+    if (normalized === '::' || normalized === '::1') return true;
+    if (normalized.startsWith('fe80:') || normalized.startsWith('fc') || normalized.startsWith('fd')) {
+      return true;
+    }
+    return false;
+  }
+
+  return true;
+}
+
+async function assertSafeExternalUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('Invalid URL format.');
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Only HTTP and HTTPS problem URLs are permitted.');
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('URLs with embedded credentials are not allowed.');
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal')
+  ) {
+    throw new Error('Private or local network URLs are not permitted.');
+  }
+
+  if (net.isIP(hostname) !== 0) {
+    if (isPrivateOrBlockedIp(hostname)) {
+      throw new Error('Private or internal IP addresses are not permitted.');
+    }
+    return parsed;
+  }
+
+  const records = await dns.lookup(hostname, { all: true }).catch(() => []);
+  if (!records || records.length === 0) {
+    throw new Error('Unable to resolve target problem hostname.');
+  }
+  if (records.some((rec) => isPrivateOrBlockedIp(rec.address))) {
+    throw new Error('Resolved host points to a blocked internal network address.');
+  }
+
+  return parsed;
+}
+
+async function readBoundedText(response, maxBytes = MAX_RESPONSE_BYTES) {
+  if (!response.body) {
+    return await response.text();
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error('Remote response exceeded maximum allowed size.');
+      }
+      chunks.push(value);
+    }
+  }
+
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
+}
 
 /**
  * Normalizes difficulty string to match schema enum ('easy' | 'medium' | 'hard')
@@ -19,20 +134,42 @@ function normalizeDifficulty(raw) {
 }
 
 /**
- * Fetch with timeout using AbortController
+ * Fetch with timeout, SSRF hop verification, and manual redirect following
  */
 async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-    });
-    return response;
-  } finally {
-    clearTimeout(id);
+  let currentUrl = url;
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    await assertSafeExternalUrl(currentUrl);
+
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(currentUrl, {
+        ...options,
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+
+      if (
+        response.status >= 300 &&
+        response.status < 400 &&
+        response.headers.get('location')
+      ) {
+        if (hop === MAX_REDIRECTS) {
+          throw new Error('Too many redirects while fetching problem URL.');
+        }
+        currentUrl = new URL(response.headers.get('location'), currentUrl).toString();
+        continue;
+      }
+
+      return response;
+    } finally {
+      clearTimeout(id);
+    }
   }
+
+  throw new Error('Failed to fetch problem URL safely.');
 }
 
 /**
@@ -119,7 +256,7 @@ async function fetchGFG(url) {
     throw new Error(`GeeksforGeeks returned status ${response.status}`);
   }
 
-  const html = await response.text();
+  const html = await readBoundedText(response);
   const nextDataMatch = html.match(
     /<script id="__NEXT_DATA__" type="application\/json">([^<]+)<\/script>/
   );
@@ -237,26 +374,40 @@ async function fetchCodeforces(url) {
   const contestId = parseInt(match[1], 10);
   const index = match[2].toUpperCase();
 
-  const response = await fetchWithTimeout(
-    'https://codeforces.com/api/problemset.problems',
-    {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+  let problems = null;
+  if (
+    codeforcesCache.problems &&
+    Date.now() - codeforcesCache.fetchedAt < CODEFORCES_CACHE_TTL_MS
+  ) {
+    problems = codeforcesCache.problems;
+  } else {
+    const response = await fetchWithTimeout(
+      'https://codeforces.com/api/problemset.problems',
+      {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+        },
       },
-    },
-    DEFAULT_TIMEOUT_MS
-  );
+      DEFAULT_TIMEOUT_MS
+    );
 
-  if (!response.ok) {
-    throw new Error(`Codeforces API returned status ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`Codeforces API returned status ${response.status}`);
+    }
+
+    const json = await response.json();
+    if (json.status !== 'OK' || !Array.isArray(json.result?.problems)) {
+      throw new Error('Failed to query Codeforces problemset.');
+    }
+
+    problems = json.result.problems;
+    codeforcesCache = {
+      fetchedAt: Date.now(),
+      problems,
+    };
   }
 
-  const json = await response.json();
-  if (json.status !== 'OK' || !Array.isArray(json.result?.problems)) {
-    throw new Error('Failed to query Codeforces problemset.');
-  }
-
-  const problem = json.result.problems.find(
+  const problem = problems.find(
     (p) => p.contestId === contestId && p.index === index
   );
 
@@ -304,7 +455,7 @@ async function fetchGeneric(url) {
     throw new Error(`Page returned status ${response.status}`);
   }
 
-  const html = await response.text();
+  const html = await readBoundedText(response);
   let title = '';
   const ogTitleMatch = html.match(
     /<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i
@@ -338,20 +489,32 @@ async function fetchGeneric(url) {
  */
 async function extractProblemMetadata(url) {
   const trimmed = url.trim();
+  const parsed = await assertSafeExternalUrl(trimmed);
+  const host = parsed.hostname.toLowerCase();
+  const pathname = parsed.pathname.toLowerCase();
 
-  if (/leetcode\.com\/problems\//i.test(trimmed)) {
+  if (
+    (host === 'leetcode.com' || host.endsWith('.leetcode.com')) &&
+    pathname.startsWith('/problems/')
+  ) {
     return await fetchLeetCode(trimmed);
   }
 
-  if (/geeksforgeeks\.org\/problems\//i.test(trimmed)) {
+  if (
+    (host === 'geeksforgeeks.org' || host.endsWith('.geeksforgeeks.org')) &&
+    pathname.startsWith('/problems/')
+  ) {
     return await fetchGFG(trimmed);
   }
 
-  if (/hackerrank\.com\/challenges\//i.test(trimmed)) {
+  if (
+    (host === 'hackerrank.com' || host.endsWith('.hackerrank.com')) &&
+    pathname.startsWith('/challenges/')
+  ) {
     return await fetchHackerRank(trimmed);
   }
 
-  if (/codeforces\.com\//i.test(trimmed)) {
+  if (host === 'codeforces.com' || host.endsWith('.codeforces.com')) {
     return await fetchCodeforces(trimmed);
   }
 
@@ -361,5 +524,6 @@ async function extractProblemMetadata(url) {
 module.exports = {
   extractProblemMetadata,
   normalizeDifficulty,
+  assertSafeExternalUrl,
 };
 

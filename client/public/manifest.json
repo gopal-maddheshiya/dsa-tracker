@@ -4,8 +4,8 @@
   "description": "Master Data Structures & Algorithms with deterministic spaced repetition, velocity tracking, and topic weakness analytics.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0A0B0D",
-  "theme_color": "#0A0B0D",
+  "background_color": "#161618",
+  "theme_color": "#161618",
   "orientation": "portrait-primary",
   "icons": [
     {

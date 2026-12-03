@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Flame, CalendarCheck, Target, Zap, X, ArrowRight } from 'lucide-react';
 import SpotlightCard from '../common/SpotlightCard.jsx';
@@ -76,19 +77,51 @@ export default function HeatmapGrid({
 }) {
   const [hoveredCell, setHoveredCell] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
+  const [hasManualRange, setHasManualRange] = useState(false);
   const [weeksCount, setWeeksCount] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 12 : 26
   );
+  const [todayTick, setTodayTick] = useState(0);
+
+  // Refresh anchor date at midnight / tab focus and sync responsive weeksCount before manual override
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleResize = () => {
+      if (!hasManualRange) {
+        setWeeksCount(window.innerWidth < 640 ? 12 : 26);
+      }
+    };
+    const handleFocus = () => setTodayTick((t) => t + 1);
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [hasManualRange]);
 
   // Align anchor date to user's local calendar date so "Today" matches timezone-aware backend data
   const localTodayAnchor = useMemo(() => {
     const now = new Date();
     return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-  }, []);
+  }, [todayTick]);
 
   const { weeks, monthHeaders, activeDaysCount = 0 } = useMemo(() => {
     return generateHeatmapGrid(data, localTodayAnchor, weeksCount);
   }, [data, localTodayAnchor, weeksCount]);
+
+  // Suppress back-to-back month labels less than 2 columns apart in 6M mode so text never overlaps
+  const visibleMonthMap = useMemo(() => {
+    const map = new Map();
+    let lastPlacedIdx = -10;
+    monthHeaders.forEach((m) => {
+      if (m.weekIndex - lastPlacedIdx >= 2) {
+        map.set(m.weekIndex, m.label);
+        lastPlacedIdx = m.weekIndex;
+      }
+    });
+    return map;
+  }, [monthHeaders]);
 
   const currentStreak = useMemo(() => computeCurrentStreak(data, localTodayAnchor), [data, localTodayAnchor]);
 
@@ -147,6 +180,7 @@ export default function HeatmapGrid({
                   type="button"
                   aria-pressed={active}
                   onClick={() => {
+                    setHasManualRange(true);
                     setWeeksCount(opt.weeks);
                     setSelectedCell(null);
                   }}
@@ -201,16 +235,16 @@ export default function HeatmapGrid({
               {/* Row 0: Dynamic Month Headers */}
               <div aria-hidden="true" />
               {weeks.map((_, wIdx) => {
-                const m = monthHeaders.find((item) => item.weekIndex === wIdx);
+                const label = visibleMonthMap.get(wIdx);
                 return (
                   <div key={`mh-${wIdx}`} className="relative h-3.5 min-w-0 mb-0.5">
-                    {m && (
+                    {label && (
                       <span
                         className={`absolute top-0 text-[9px] sm:text-[10px] font-mono text-text-secondary leading-none whitespace-nowrap ${
                           wIdx >= weeks.length - 2 ? 'right-0' : 'left-0'
                         }`}
                       >
-                        {m.label}
+                        {label}
                       </span>
                     )}
                   </div>
@@ -240,6 +274,8 @@ export default function HeatmapGrid({
                         <button
                           key={day.date}
                           type="button"
+                          data-date={day.date}
+                          data-count={day.count || 0}
                           aria-label={`${dateLabel}: ${day.count || 0} attempts`}
                           aria-pressed={isSelected}
                           onMouseEnter={(e) => {
@@ -317,7 +353,7 @@ export default function HeatmapGrid({
 
           <div className="flex items-center gap-2 shrink-0">
             <Link
-              to="/problems"
+              to={`/problems?date=${encodeURIComponent(selectedCell.date)}`}
               className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:text-accent-hover transition-colors"
             >
               <span>Log / View</span>
@@ -386,23 +422,26 @@ export default function HeatmapGrid({
         </div>
       </div>
 
-      {/* Viewport-Safe Floating Tooltip */}
-      {hoveredCell && (
-        <div
-          className="fixed z-50 pointer-events-none transform -translate-x-1/2 -translate-y-full -mt-2 bg-surface-elevated/95 backdrop-blur-md border border-line text-text text-xs font-mono rounded-lg px-2.5 py-1.5 shadow-elevated whitespace-nowrap"
-          style={{
-            left: `${Math.max(84, Math.min(typeof window !== 'undefined' ? window.innerWidth - 84 : hoveredCell.x, hoveredCell.x))}px`,
-            top: `${Math.max(48, hoveredCell.y)}px`,
-          }}
-        >
-          <span className="text-[10px] text-text-secondary block">
-            {formatHeatmapTooltipDate(hoveredCell.date)}
-          </span>
-          <span className="font-bold text-text">
-            {hoveredCell.count || 0} {hoveredCell.count === 1 ? 'attempt' : 'attempts'}
-          </span>
-        </div>
-      )}
+      {/* Viewport-Safe Floating Tooltip via Portal (escapes parent section CSS transforms & card overflow-hidden) */}
+      {hoveredCell &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed z-50 pointer-events-none transform -translate-x-1/2 -translate-y-full -mt-2 bg-surface-elevated/95 backdrop-blur-md border border-line text-text text-xs font-mono rounded-lg px-2.5 py-1.5 shadow-elevated whitespace-nowrap"
+            style={{
+              left: `${Math.max(84, Math.min(typeof window !== 'undefined' ? window.innerWidth - 84 : hoveredCell.x, hoveredCell.x))}px`,
+              top: `${Math.max(48, hoveredCell.y)}px`,
+            }}
+          >
+            <span className="text-[10px] text-text-secondary block">
+              {formatHeatmapTooltipDate(hoveredCell.date)}
+            </span>
+            <span className="font-bold text-text">
+              {hoveredCell.count || 0} {hoveredCell.count === 1 ? 'attempt' : 'attempts'}
+            </span>
+          </div>,
+          document.body
+        )}
     </SpotlightCard>
   );
 }

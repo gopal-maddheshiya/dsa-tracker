@@ -4,6 +4,8 @@ const Attempt = require('../models/Attempt');
 
 const VALID_STATUSES = ['solved', 'struggled', 'revisit_needed'];
 const VALID_APPROACHES = ['brute_force', 'better', 'optimal', 'other'];
+const getBodyObject = (req) =>
+  req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
 
 /**
  * @desc    Log a new attempt for a problem
@@ -34,7 +36,7 @@ const createAttempt = async (req, res, next) => {
       });
     }
 
-    const { status, timeTakenMinutes, notes, attemptedAt, approach, code } = req.body;
+    const { status, timeTakenMinutes, notes, attemptedAt, approach, code } = getBodyObject(req);
 
     // 2. Validation
     if (
@@ -63,12 +65,12 @@ const createAttempt = async (req, res, next) => {
     }
 
     let parsedTime = null;
-    if (timeTakenMinutes !== undefined && timeTakenMinutes !== null) {
+    if (timeTakenMinutes !== undefined && timeTakenMinutes !== null && timeTakenMinutes !== '') {
       const num = Number(timeTakenMinutes);
-      if (isNaN(num) || num < 0) {
+      if (!Number.isFinite(num) || num < 0) {
         return res.status(400).json({
           success: false,
-          message: 'Time taken must be a non-negative number',
+          message: 'Time taken must be a finite non-negative number',
         });
       }
       parsedTime = num;
@@ -215,7 +217,7 @@ const updateAttempt = async (req, res, next) => {
       });
     }
 
-    const { status, timeTakenMinutes, notes, attemptedAt, approach, code } = req.body;
+    const { status, timeTakenMinutes, notes, attemptedAt, approach, code } = getBodyObject(req);
 
     if (status !== undefined) {
       if (typeof status !== 'string' || !VALID_STATUSES.includes(status.toLowerCase().trim())) {
@@ -253,10 +255,10 @@ const updateAttempt = async (req, res, next) => {
         attempt.timeTakenMinutes = null;
       } else {
         const num = Number(timeTakenMinutes);
-        if (isNaN(num) || num < 0) {
+        if (!Number.isFinite(num) || num < 0) {
           return res.status(400).json({
             success: false,
-            message: 'Time taken must be a non-negative number',
+            message: 'Time taken must be a finite non-negative number',
           });
         }
         attempt.timeTakenMinutes = num;

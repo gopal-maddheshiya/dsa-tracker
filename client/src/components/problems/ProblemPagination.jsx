@@ -67,7 +67,7 @@ export default function ProblemPagination({
 
         {/* Chunk Size Selector */}
         {onPageSizeChange && (
-          <div className="flex items-center gap-1.5 pl-2.5 border-l border-line/70">
+          <div className="flex items-center gap-1.5 sm:pl-2.5 sm:border-l border-line/70">
             <span className="text-[11px] text-muted hidden xl:inline">Show:</span>
             <div className="inline-flex items-center bg-surface-2 p-0.5 rounded-lg border border-line">
               {PAGE_SIZES.map((size) => (

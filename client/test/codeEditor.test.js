@@ -122,6 +122,10 @@ public class Solution {
     !editorContent.includes('window.confirm') && editorContent.includes('pendingConfirm'),
     'JavaCodeEditor must use inline two-tap confirmation instead of blocking window.confirm dialogs'
   );
+  assert.ok(
+    editorContent.includes('text-[#e6edf3]') && editorContent.includes('border-[#30363d]'),
+    'JavaCodeEditor must pin high-contrast dark canvas text & border classes in Light Mode'
+  );
 
   // 3. Test AttemptFormModal Integration
   const modalContent = fs.readFileSync(modalPath, 'utf8');
@@ -135,8 +139,9 @@ public class Solution {
   );
   assert.ok(
     modalContent.includes('approach: formData.approach') &&
-      modalContent.includes('code: formData.code.trim() ? formData.code : undefined'),
-    'AttemptFormModal must submit approach and code in payload'
+      modalContent.includes("code: formData.code.trim() ? formData.code : isEdit ? '' : undefined") &&
+      modalContent.includes('payload.timeTakenMinutes = null'),
+    'AttemptFormModal must submit approach, code, and allow clearing fields on edit'
   );
   assert.ok(
     modalContent.includes('<JavaCodeEditor'),

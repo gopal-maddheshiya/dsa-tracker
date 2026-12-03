@@ -40,7 +40,7 @@ function DynamicSlogan() {
   return (
     <div className="hidden sm:flex items-center text-right justify-end max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg">
       <span
-        className={`text-xs font-serif italic text-zinc-300/90 drop-shadow-sm transition-opacity duration-500 ease-in-out ${isFading ? 'opacity-0' : 'opacity-100'
+        className={`text-xs font-serif italic text-zinc-200/95 bg-black/35 backdrop-blur-sm border border-white/[0.06] px-2.5 py-1 rounded-full drop-shadow-sm transition-opacity duration-500 ease-in-out ${isFading ? 'opacity-0' : 'opacity-100'
           }`}
       >
         &ldquo;{AUTH_SLOGANS[index]}&rdquo;
@@ -49,11 +49,29 @@ function DynamicSlogan() {
   );
 }
 
+const DARK_AUTH_TOKENS = {
+  '--bg': '#09090d',
+  '--bg-rgb': '9, 9, 13',
+  '--surface': '#18181b',
+  '--surface-rgb': '24, 24, 27',
+  '--surface-2': '#242428',
+  '--surface-2-rgb': '36, 36, 40',
+  '--surface-hover': '#2e2e34',
+  '--line': 'rgba(255, 255, 255, 0.12)',
+  '--line-rgb': '63, 63, 70',
+  '--text': '#f4f4f5',
+  '--text-rgb': '244, 244, 245',
+  '--text-secondary': '#a1a1aa',
+  '--muted': '#a1a1aa',
+  '--accent': '#ed8641',
+  '--accent-hover': '#e0722a',
+  '--danger': '#ef4444',
+  colorScheme: 'dark',
+};
+
 /**
  * AuthShell: Cinematic Twilight Developer Workspace Canvas.
- * Directly integrates the photorealistic ambient developer desk backdrop,
- * glowing warm amber lighting, and precision obsidian glassmorphic card.
- * Fits within 100vh on desktop with zero scrolling (bina scroll ke).
+ * Locks internal CSS tokens to the Dark Obsidian glass palette across OS themes.
  */
 export default function AuthShell({
   children,
@@ -63,14 +81,15 @@ export default function AuthShell({
 }) {
   return (
     <div
-      className="min-h-screen lg:h-screen lg:max-h-screen lg:overflow-hidden bg-[#09090d] text-zinc-100 flex flex-col justify-between selection:bg-orange-500/30 selection:text-orange-200 relative font-sans"
+      style={DARK_AUTH_TOKENS}
+      className="dark min-h-screen lg:min-h-screen lg:overflow-y-auto bg-[#09090d] text-zinc-100 flex flex-col justify-between selection:bg-orange-500/30 selection:text-orange-200 relative font-sans"
     >
       {/* --- CINEMATIC PHOTOREALISTIC DESK BACKDROP --- */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
         {/* Photorealistic Developer Workspace Backdrop */}
         <img
           src="/cinematic-desk.jpg"
-          alt="Cinematic Developer Desk"
+          alt=""
           className="w-full h-full object-cover object-left lg:object-center filter brightness-[0.85] contrast-[1.05] scale-[1.01]"
         />
 
@@ -79,7 +98,7 @@ export default function AuthShell({
         <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-transparent to-black/75" />
 
         {/* Subtle Ambient Radial Lighting around Auth Card */}
-        <div className="absolute top-1/2 right-[18%] -translate-y-1/2 w-[550px] h-[550px] bg-gradient-to-bl from-orange-500/15 via-amber-500/8 to-transparent rounded-full blur-[160px]" />
+        <div className="absolute top-1/2 right-[18%] -translate-y-1/2 w-[550px] h-[550px] bg-gradient-to-bl from-orange-500/15 via-amber-500/10 to-transparent rounded-full blur-[160px]" />
       </div>
 
       {/* --- TOP GLOBAL NAVIGATION HEADER --- */}
@@ -101,11 +120,11 @@ export default function AuthShell({
         <DynamicSlogan />
       </header>
 
-      {/* --- MAIN WORKSPACE VIEWPORT (Fitted strictly within 100vh on desktop) --- */}
-      <main className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-2 sm:py-4 flex items-center justify-center relative z-10">
+      {/* --- MAIN WORKSPACE VIEWPORT --- */}
+      <main className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-3 sm:py-5 flex items-center justify-center relative z-10">
         {sideShowcase ? (
           /* --- 2-COLUMN SPLIT (Showcase Left + Glowing Card Right) --- */
-          <div className="w-full h-full max-h-[660px] grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-8 xl:gap-14">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-8 xl:gap-14">
             {/* Left Column: Product Value Showcase floating over desk */}
             <div className="hidden lg:flex lg:col-span-7 xl:col-span-7 h-full flex-col justify-start pr-2 xl:pr-6">
               {sideShowcase}
@@ -116,7 +135,7 @@ export default function AuthShell({
               {/* Pure Glassmorphic Auth Card */}
               <div className="relative w-full max-w-[420px]">
                 {/* Subtle soft ambient depth */}
-                <div className="absolute -inset-1 rounded-[26px] bg-gradient-to-tr from-white/[0.04] via-amber-500/6 to-transparent blur-xl opacity-60 pointer-events-none" />
+                <div className="absolute -inset-1 rounded-[26px] bg-gradient-to-tr from-white/[0.04] via-amber-500/10 to-transparent blur-xl opacity-60 pointer-events-none" />
 
                 {/* Main Glassmorphic Card Surface */}
                 <div className="relative w-full bg-black/40 backdrop-blur-2xl border border-white/[0.13] hover:border-white/[0.2] rounded-2xl sm:rounded-3xl p-6 sm:p-7 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_24px_60px_rgba(0,0,0,0.7)] text-zinc-100 overflow-hidden transition-all">
@@ -155,7 +174,7 @@ export default function AuthShell({
           /* --- SINGLE-COLUMN CENTERED (For Signup / Password Reset) --- */
           <div className="w-full max-w-[420px] flex flex-col items-center">
             <div className="relative w-full">
-              <div className="absolute -inset-1 rounded-[26px] bg-gradient-to-tr from-white/[0.04] via-amber-500/6 to-transparent blur-xl opacity-60 pointer-events-none" />
+              <div className="absolute -inset-1 rounded-[26px] bg-gradient-to-tr from-white/[0.04] via-amber-500/10 to-transparent blur-xl opacity-60 pointer-events-none" />
               <div className="relative w-full bg-black/40 backdrop-blur-2xl border border-white/[0.13] hover:border-white/[0.2] rounded-2xl sm:rounded-3xl p-6 sm:p-7 shadow-[inset_0_1px_1px_rgba(255,255,255,0.15),0_24px_60px_rgba(0,0,0,0.7)] text-zinc-100 overflow-hidden transition-all">
                 <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
                 <div className="absolute inset-0 bg-gradient-to-b from-white/[0.05] via-transparent to-black/20 pointer-events-none rounded-2xl sm:rounded-3xl" />
@@ -165,9 +184,9 @@ export default function AuthShell({
                     <LogoMark size="md" animated={false} />
                     <div>
                       {title && (
-                        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-tight">
+                        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white leading-tight">
                           {title}
-                        </h2>
+                        </h1>
                       )}
                       {subtitle && (
                         <p className="text-xs text-zinc-400 mt-0.5">

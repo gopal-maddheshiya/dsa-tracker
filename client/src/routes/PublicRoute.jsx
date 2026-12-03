@@ -16,7 +16,10 @@ export default function PublicRoute() {
   }
 
   if (isAuthenticated) {
-    const destination = location.state?.from?.pathname || '/dashboard';
+    const from = location.state?.from;
+    const destination = from
+      ? `${from.pathname || '/dashboard'}${from.search || ''}${from.hash || ''}`
+      : '/dashboard';
     return <Navigate to={destination} replace />;
   }
 

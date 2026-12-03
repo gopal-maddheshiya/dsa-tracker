@@ -19,7 +19,12 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
   useFocusTrap(modalRef, isOpen);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setFieldError('');
+      setServerError('');
+      setRecoveryData(null);
+      return;
+    }
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -85,7 +90,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
     >
       <div
         ref={modalRef}
-        className="relative w-full max-w-md bg-surface border border-line rounded-2xl shadow-2xl p-6 sm:p-7 overflow-hidden text-text"
+        className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-surface border border-line rounded-2xl shadow-2xl p-6 sm:p-7 text-text"
       >
         {/* Close Button */}
         <button
@@ -189,6 +194,8 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
                   disabled={submitting}
                   autoComplete="email"
                   autoFocus
+                  aria-invalid={Boolean(fieldError) || undefined}
+                  aria-describedby={fieldError ? 'forgot-email-error' : undefined}
                   className={`w-full h-9 pl-9 pr-3 text-xs bg-bg border rounded-lg text-text placeholder:text-muted focus:outline-none focus:ring-1 transition-colors disabled:opacity-50 ${fieldError
                       ? 'border-danger focus:border-danger focus:ring-danger'
                       : 'border-line focus:border-accent focus:ring-accent'
@@ -196,7 +203,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
                 />
               </div>
               {fieldError && (
-                <p className="mt-1 text-[11px] text-danger font-medium">
+                <p id="forgot-email-error" className="mt-1 text-[11px] text-danger font-medium">
                   {fieldError}
                 </p>
               )}

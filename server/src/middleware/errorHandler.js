@@ -12,11 +12,27 @@ const notFound = (req, res, next) => {
 
 // Global error handler
 const errorHandler = (err, req, res, next) => {
-  let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  let statusCode = err.statusCode || err.status || (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
   let message = err.message || 'Internal Server Error';
 
-  // Handle Mongoose Invalid ObjectId CastError cleanly
-  if (err.name === 'CastError' && err.kind === 'ObjectId') {
+  // Handle Malformed JSON request bodies cleanly
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    statusCode = 400;
+    message = 'Invalid JSON payload in request body';
+  }
+
+  // Handle Payload Too Large errors
+  if (err.type === 'entity.too.large' || statusCode === 413) {
+    statusCode = 413;
+    message = 'Request payload exceeds the maximum allowed limit';
+  }
+
+  // Handle Mongoose Invalid ObjectId CastError / BSONError cleanly
+  if ((err.name === 'CastError' && err.kind === 'ObjectId') || err.name === 'BSONError') {
     statusCode = 400;
     message = 'Invalid ID format';
   }

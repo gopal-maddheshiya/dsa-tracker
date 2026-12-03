@@ -60,15 +60,18 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const status = error.response?.status || 500;
+    const status = error.response?.status ?? 0;
     const url = error.config?.url || '';
 
     // If session expired / token invalid on an authenticated endpoint,
-    // clear local token and notify application to reset session
+    // clear local token and notify application to reset session.
+    // Never treat auth endpoints or password-verification updates as expired sessions.
     if (
       status === 401 &&
       !url.includes('/login') &&
       !url.includes('/signup') &&
+      !url.includes('/auth/google') &&
+      !url.includes('/auth/profile') &&
       !url.includes('/forgot-password') &&
       !url.includes('/reset-password')
     ) {
@@ -80,6 +83,7 @@ apiClient.interceptors.response.use(
 
     const customError = {
       status,
+      isNetworkError: !error.response,
       message:
         error.response?.data?.message ||
         error.message ||

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { problemsApi } from '../../api/problems.api.js';
+import useFocusTrap from '../../hooks/useFocusTrap';
 
 /**
  * CommandPalette: Raycast / Linear style universal floating command palette.
@@ -29,10 +30,13 @@ export default function CommandPalette({ isOpen, onClose }) {
   const [searchedProblems, setSearchedProblems] = useState([]);
   const [isSearchingProblems, setIsSearchingProblems] = useState(false);
 
+  const panelRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
+
+  useFocusTrap(panelRef, isOpen);
 
   // Reset query and selected index whenever palette opens
   useEffect(() => {
@@ -153,12 +157,12 @@ export default function CommandPalette({ isOpen, onClose }) {
         path: '/revision',
       },
       {
-        id: 'action-stale-problems',
+        id: 'action-revisit-problems',
         section: 'Quick Actions',
-        title: 'Filter Stale Problems',
-        subtitle: 'Problems not reviewed in over 30 days',
+        title: 'Filter Revisit Queue',
+        subtitle: 'Problems marked as needing another review pass',
         icon: Flame,
-        path: '/problems?status=stale',
+        path: '/problems?status=revisit_needed',
       },
     ];
   }, [theme, toggleTheme]);
@@ -282,18 +286,23 @@ export default function CommandPalette({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
+  const activeOptionId = allDisplayItems[selectedIndex]
+    ? `cmd-option-${allDisplayItems[selectedIndex].id}`
+    : undefined;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette"
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-3 sm:px-4 bg-black/60 backdrop-blur-md transition-opacity duration-200 animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-24 px-3 sm:px-4 bg-black/60 backdrop-blur-md animate-fade-in"
       onClick={onClose}
       onKeyDown={handleKeyDown}
     >
       {/* Floating Modal Panel */}
       <div
-        className="w-full max-w-2xl bg-surface border border-line rounded-2xl specular-card shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_24px_64px_-12px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col max-h-[80vh] transition-all duration-200"
+        ref={panelRef}
+        className="w-full max-w-2xl bg-surface border border-line rounded-2xl specular-card shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_24px_64px_-12px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col max-h-[75dvh] transition-all duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Header Bar */}
@@ -302,6 +311,12 @@ export default function CommandPalette({ isOpen, onClose }) {
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-controls="cmd-palette-listbox"
+            aria-activedescendant={activeOptionId}
+            aria-autocomplete="list"
+            aria-label="Search commands, routes, or problem titles"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -309,7 +324,6 @@ export default function CommandPalette({ isOpen, onClose }) {
             }}
             placeholder="Type a command, route, or problem title..."
             className="w-full bg-transparent border-none text-sm sm:text-base text-text placeholder-muted focus:outline-none"
-            aria-autocomplete="list"
           />
           {query ? (
             <button
@@ -327,7 +341,13 @@ export default function CommandPalette({ isOpen, onClose }) {
         </div>
 
         {/* Results List */}
-        <div ref={listRef} className="overflow-y-auto p-2 space-y-1 max-h-[420px] scrollbar-thin">
+        <div
+          ref={listRef}
+          id="cmd-palette-listbox"
+          role="listbox"
+          aria-label="Command and search results"
+          className="overflow-y-auto p-2 space-y-1 max-h-[420px] scrollbar-thin"
+        >
           {allDisplayItems.length === 0 ? (
             <div className="py-12 text-center text-muted text-xs">
               {isSearchingProblems ? 'Searching problems...' : `No matching commands or problems for "${query}"`}
@@ -347,11 +367,15 @@ export default function CommandPalette({ isOpen, onClose }) {
                     </div>
                   )}
 
-                  <div
+                  <button
+                    type="button"
+                    id={`cmd-option-${item.id}`}
+                    role="option"
+                    aria-selected={isSelected}
                     data-selected={isSelected}
                     onClick={() => executeItem(item)}
                     onMouseEnter={() => setSelectedIndex(index)}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 ${
+                    className={`w-full text-left flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-all duration-150 ${
                       isSelected
                         ? 'bg-accent/10 border-l-2 border-accent text-text'
                         : 'text-text-secondary hover:bg-surface-hover hover:text-text'
@@ -403,7 +427,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                         }`}
                       />
                     </div>
-                  </div>
+                  </button>
                 </React.Fragment>
               );
             })
@@ -411,8 +435,8 @@ export default function CommandPalette({ isOpen, onClose }) {
         </div>
 
         {/* Footer Shortcut Navigation Hints */}
-        <div className="px-4 py-2.5 bg-surface-2/60 border-t border-line flex items-center justify-between text-[11px] font-mono text-muted">
-          <div className="flex items-center gap-3">
+        <div className="px-3 sm:px-4 py-2.5 bg-surface-2/60 border-t border-line flex items-center justify-between gap-2 text-[11px] font-mono text-muted">
+          <div className="flex items-center gap-3 shrink-0">
             <span className="flex items-center gap-1">
               <kbd className="px-1.5 py-0.5 rounded bg-surface border border-line text-[9px]">↑</kbd>
               <kbd className="px-1.5 py-0.5 rounded bg-surface border border-line text-[9px]">↓</kbd>
@@ -424,9 +448,10 @@ export default function CommandPalette({ isOpen, onClose }) {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <Command className="w-3 h-3 text-accent" />
-            <span className="text-[10px] font-sans">DSA Tracker Universal Palette</span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Command className="w-3 h-3 text-accent shrink-0" />
+            <span className="text-[10px] font-sans hidden sm:inline truncate">DSA Tracker Universal Palette</span>
+            <span className="text-[10px] font-sans sm:hidden truncate">Palette</span>
           </div>
         </div>
       </div>

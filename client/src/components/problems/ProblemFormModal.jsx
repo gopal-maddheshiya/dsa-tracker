@@ -33,20 +33,16 @@ export default function ProblemFormModal({
   const [fetchingMeta, setFetchingMeta] = useState(false);
   const [metaSuccessMsg, setMetaSuccessMsg] = useState(null);
   const [metaErrorMsg, setMetaErrorMsg] = useState(null);
-  const triggerRef = useRef(null);
+  const metaTimerRef = useRef(null);
   const dialogRef = useRef(null);
 
   useFocusTrap(dialogRef, isOpen);
 
-  // Focus restoration to opening trigger
   useEffect(() => {
-    if (isOpen) {
-      triggerRef.current = document.activeElement;
-    } else if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
-      triggerRef.current.focus();
-      triggerRef.current = null;
-    }
-  }, [isOpen]);
+    return () => {
+      if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
+    };
+  }, []);
 
   // Populate data when editing or reset when adding
   useEffect(() => {
@@ -246,13 +242,15 @@ export default function ProblemFormModal({
         });
 
         const platformName = PLATFORM_NAMES[data.platform] || data.platform || 'Platform';
-        setMetaSuccessMsg(`✨ Auto-filled real details from ${platformName}!`);
-        setTimeout(() => setMetaSuccessMsg(null), 5000);
+        setMetaSuccessMsg(`Auto-filled real details from ${platformName}!`);
+        if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
+        metaTimerRef.current = setTimeout(() => setMetaSuccessMsg(null), 5000);
       }
     } catch (err) {
       const msg = err.response?.data?.message || err.message || 'Could not fetch problem details.';
       setMetaErrorMsg(`Could not auto-fetch: ${msg} You can still enter details manually below.`);
-      setTimeout(() => setMetaErrorMsg(null), 7000);
+      if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
+      metaTimerRef.current = setTimeout(() => setMetaErrorMsg(null), 7000);
     } finally {
       setFetchingMeta(false);
     }
@@ -288,7 +286,7 @@ export default function ProblemFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-[2px] animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-[2px] animate-fade-in"
       data-lenis-prevent="true"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) onClose();
@@ -296,7 +294,8 @@ export default function ProblemFormModal({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-lg max-h-[94dvh] sm:max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl sm:rounded-2xl shadow-elevated overflow-hidden"
+        tabIndex={-1}
+        className="w-full max-w-lg max-h-[94dvh] sm:max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl sm:rounded-2xl shadow-elevated overflow-hidden focus:outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby="problem-modal-title"
@@ -385,14 +384,13 @@ export default function ProblemFormModal({
               </button>
             </div>
             {metaSuccessMsg && (
-              <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
+              <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 mt-1.5 flex items-center gap-1 animate-fade-in">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>{metaSuccessMsg}</span>
               </p>
             )}
             {metaErrorMsg && (
-              <p className="text-[11px] font-mono text-amber-700 dark:text-amber-400/90 mt-1.5 flex items-center gap-1 animate-in fade-in duration-200">
-                <span>ℹ</span>
+              <p className="text-[11px] font-mono text-amber-700 dark:text-amber-400/90 mt-1.5 flex items-center gap-1 animate-fade-in">
                 <span>{metaErrorMsg}</span>
               </p>
             )}

@@ -73,6 +73,9 @@ const ROUTE_LABELS = [
  */
 export default function AppLayout() {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const mainRef = useRef(null);
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -112,6 +115,20 @@ export default function AppLayout() {
       return next;
     });
   };
+
+  // Track lg breakpoint so only one NotificationPopover dialog mounts at a time
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const updateMatch = () => setIsDesktopViewport(mq.matches);
+    updateMatch();
+    if (mq.addEventListener) {
+      mq.addEventListener('change', updateMatch);
+      return () => mq.removeEventListener('change', updateMatch);
+    }
+    mq.addListener(updateMatch);
+    return () => mq.removeListener(updateMatch);
+  }, []);
 
   // Global Ctrl+K / Cmd+K listener to toggle Command Palette
   useEffect(() => {
@@ -193,7 +210,7 @@ export default function AppLayout() {
           >
             <Link
               to="/dashboard"
-              className={`flex items-center gap-2.5 py-1 group focus:outline-none overflow-hidden ${
+              className={`flex items-center gap-2.5 py-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg overflow-hidden ${
                 isCollapsed ? 'justify-center w-full' : 'px-1 min-w-0'
               }`}
               title="DSA Tracker"
@@ -294,8 +311,9 @@ export default function AppLayout() {
             type="button"
             onClick={handleLogout}
             title="Sign Out"
-            className={`w-full flex items-center gap-3 text-xs font-medium text-text-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 rounded-xl transition-colors cursor-pointer ${
-              isCollapsed ? 'justify-center w-11 h-11 mx-auto p-0' : 'px-3 py-2.5'
+            aria-label="Sign Out"
+            className={`flex items-center gap-3 text-xs font-medium text-text-secondary hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 rounded-xl transition-colors cursor-pointer ${
+              isCollapsed ? 'justify-center w-11 h-11 mx-auto p-0' : 'w-full px-3 py-2.5'
             }`}
           >
             <LogOut className="w-4 h-4 shrink-0" />
@@ -354,7 +372,7 @@ export default function AppLayout() {
                       </span>
                     )}
                   </button>
-                  <NotificationPopover align="right" />
+                  {!isDesktopViewport && <NotificationPopover align="right" />}
                 </div>
 
                 {/* Mobile Search Button */}
@@ -454,13 +472,13 @@ export default function AppLayout() {
                     }`}
                   />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 px-1 min-w-[18px] h-[18px] rounded-full bg-accent text-[9px] font-mono font-bold text-white flex items-center justify-center ring-2 ring-surface shadow-xs animate-in zoom-in-75">
+                    <span className="absolute -top-0.5 -right-0.5 px-1 min-w-[18px] h-[18px] rounded-full bg-accent text-[9px] font-mono font-bold text-white flex items-center justify-center ring-2 ring-surface shadow-xs transition-transform duration-150 scale-100">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
                 </button>
 
-                <NotificationPopover align="right" />
+                {isDesktopViewport && <NotificationPopover align="right" />}
               </div>
 
               {/* User Profile Pill linking to /profile */}

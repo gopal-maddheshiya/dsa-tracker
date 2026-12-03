@@ -36,8 +36,8 @@ html.dark,
   --text-rgb: 237, 236, 236;
   --text-secondary: #a1a1aa;
   --text-secondary-rgb: 161, 161, 170;
-  --muted: #71717a;
-  --muted-rgb: 113, 113, 122;
+  --muted: #8e8e99;
+  --muted-rgb: 142, 142, 153;
 
   /* Accent (Portfolio Signature Warm Terracotta / Coral-Amber) */
   --accent: #ed8641;
@@ -93,8 +93,8 @@ html.light,
   --text-rgb: 24, 24, 27;
   --text-secondary: #52525b;
   --text-secondary-rgb: 82, 82, 91;
-  --muted: #71717a;
-  --muted-rgb: 113, 113, 122;
+  --muted: #5c5c66;
+  --muted-rgb: 92, 92, 102;
 
   /* Accent - High-contrast terracotta / burnt amber */
   --accent: #ea580c;
@@ -361,17 +361,17 @@ pre,
   transition-duration: 200ms;
 }
 
-/* Tactile Spring Physics */
+/* Tactile Spring Physics (uses individual scale property so -translate-y-1/2 transforms stay centered) */
 button,
 a[role="button"],
 .btn-spring {
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.15s ease, border-color 0.15s ease;
+  transition: scale 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 button:active:not(:disabled),
 a[role="button"]:active,
 .btn-spring:active:not(:disabled) {
-  transform: scale(0.965);
+  scale: 0.965;
 }
 
 /* Staggered Viewport Entrance Cascade */
@@ -534,15 +534,6 @@ select option {
   }
 }
 
-@keyframes shimmerWave {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
 .animate-loading-beam {
   animation: loadingBeam 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
@@ -559,38 +550,34 @@ select option {
   animation: floatEmblem 3.5s ease-in-out infinite;
 }
 
-.animate-shimmer-wave {
-  background-size: 200% 100%;
-  animation: shimmerWave 2.5s ease-in-out infinite;
+.animate-fade-in {
+  animation: fadeSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-@keyframes fieldShake {
-  0%, 100% {
-    transform: translateX(0);
+@layer utilities {
+  .backdrop-blur-xs {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
   }
-  20%, 60% {
-    transform: translateX(-4px);
-  }
-  40%, 80% {
-    transform: translateX(4px);
-  }
-}
 
-.animate-shake {
-  animation: fieldShake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
-@keyframes pulseShimmer {
-  0%, 100% {
-    opacity: 0.45;
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
-  50% {
-    opacity: 0.85;
-  }
-}
 
-.animate-shimmer {
-  animation: pulseShimmer 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  .tab-size-4 {
+    -moz-tab-size: 4;
+    tab-size: 4;
+  }
 }
 
 /* ==============================================================
@@ -653,7 +640,7 @@ html.lenis body {
   }
 }
 
-/* Accessibility: Respect user motion preferences */
+/* Accessibility: Respect user motion preferences without breaking positioned transforms */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -662,7 +649,6 @@ html.lenis body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-    transform: none !important;
   }
 }
 

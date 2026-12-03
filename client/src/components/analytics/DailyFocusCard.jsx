@@ -47,6 +47,8 @@ export default function DailyFocusCard({
   topItem = null,
   totalProblems = 0,
   loading = false,
+  error = null,
+  onRetry = null,
   onQuickLog = null,
   onAddProblem = null,
 }) {
@@ -181,7 +183,11 @@ export default function DailyFocusCard({
                 }`}
               />
               <span className="font-mono tabular-nums">
-                {dueCount > 0 ? `${dueCount} due for review` : 'Revisions clear'}
+                {error
+                  ? 'Sync paused'
+                  : dueCount > 0
+                  ? `${dueCount} due for review`
+                  : 'Revisions clear'}
               </span>
             </Link>
           </div>
@@ -197,6 +203,26 @@ export default function DailyFocusCard({
           <div className="h-14 w-full animate-pulse flex flex-col justify-center space-y-2">
             <div className="h-3 w-32 bg-surface-2 rounded" />
             <div className="h-5 w-56 bg-surface-2 rounded" />
+          </div>
+        ) : error && !topItem ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+                Couldn't sync today's queue telemetry
+              </p>
+              <p className="text-[11px] text-text-secondary">
+                Check your connection and retry to load your next priority problem.
+              </p>
+            </div>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={() => onRetry({ force: true })}
+                className="w-full sm:w-auto h-9 px-3.5 rounded-xl bg-surface-2 border border-line text-xs font-mono text-accent hover:border-accent/40 cursor-pointer shrink-0"
+              >
+                Retry
+              </button>
+            )}
           </div>
         ) : topItem ? (
           <div className="space-y-2.5">

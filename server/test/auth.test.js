@@ -308,6 +308,8 @@ async function runAuthTests() {
       }),
     });
     assert.strictEqual(newLoginRes.status, 200, 'New password must succeed');
+    const newLoginData = await newLoginRes.json();
+    const updatedToken = newLoginData.data.token;
     console.log('✓ 21. New password functions properly and old password is invalidated');
 
     // 22. Reusing an already-consumed reset token is rejected
@@ -321,6 +323,44 @@ async function runAuthTests() {
     });
     assert.strictEqual(reuseResetRes.status, 400, 'Reused reset token must be rejected');
     console.log('✓ 22. Consumed or invalid reset token is rejected with 400');
+
+    // 23. Wrong currentPassword on PUT /api/auth/profile returns 400 (not 401), targetRole can clear, invalid goals fail
+    const wrongCurrentRes = await fetch(`${baseUrl}/api/auth/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${updatedToken}`,
+      },
+      body: JSON.stringify({
+        currentPassword: 'wrongCurrentPassword999',
+        newPassword: 'anotherValidPassword123',
+      }),
+    });
+    assert.strictEqual(wrongCurrentRes.status, 400, 'Wrong currentPassword must return 400');
+
+    const badGoalRes = await fetch(`${baseUrl}/api/auth/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${updatedToken}`,
+      },
+      body: JSON.stringify({ dailyGoal: 0 }),
+    });
+    assert.strictEqual(badGoalRes.status, 400, 'dailyGoal below 1 must return 400');
+
+    const clearRoleRes = await fetch(`${baseUrl}/api/auth/profile`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${updatedToken}`,
+      },
+      body: JSON.stringify({ targetRole: '' }),
+    });
+    assert.strictEqual(clearRoleRes.status, 200, 'Clearing targetRole to empty string must succeed');
+    const clearRoleData = await clearRoleRes.json();
+    assert.strictEqual(clearRoleData.data.user.targetRole, '', 'Cleared targetRole must persist as empty string');
+    assert.strictEqual(clearRoleData.data.user.hasPassword, true, 'User with password must report hasPassword: true');
+    console.log('✓ 23. Profile password wrong-current 400, dailyGoal bounds, and empty targetRole clearing verified');
 
     console.log('--- All Phase 3 Authentication & Password Recovery Tests Passed Successfully ---');
   } finally {

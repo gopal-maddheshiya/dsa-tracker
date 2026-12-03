@@ -27,23 +27,22 @@ export default function AttemptFormModal({
   problemTitle = 'Problem',
   initialData = null,
 }) {
-  const getTodayDateString = () => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
+  const formatLocalDateInput = (dateObj) => {
+    if (!dateObj || Number.isNaN(dateObj.getTime())) return '';
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   };
+
+  const getTodayDateString = () => formatLocalDateInput(new Date());
 
   const getInitialState = () => {
     if (initialData) {
       let dateStr = getTodayDateString();
       if (initialData.attemptedAt) {
-        try {
-          dateStr = new Date(initialData.attemptedAt).toISOString().split('T')[0];
-        } catch {
-          dateStr = getTodayDateString();
-        }
+        const parsedLocal = formatLocalDateInput(new Date(initialData.attemptedAt));
+        if (parsedLocal) dateStr = parsedLocal;
       }
       return {
         status: initialData.status || 'solved',
@@ -70,7 +69,6 @@ export default function AttemptFormModal({
   const [formData, setFormData] = useState(getInitialState);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const triggerRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const dialogRef = useRef(null);
   const wheelRemainderRef = useRef(0);
@@ -111,16 +109,6 @@ export default function AttemptFormModal({
     }
   };
 
-  // Focus restoration to opening trigger
-  useEffect(() => {
-    if (isOpen) {
-      triggerRef.current = document.activeElement;
-    } else if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
-      triggerRef.current.focus();
-      triggerRef.current = null;
-    }
-  }, [isOpen]);
-
   // Reset or prefill form when modal opens
   useEffect(() => {
     if (isOpen) {
@@ -157,11 +145,12 @@ export default function AttemptFormModal({
     if (e && e.preventDefault) e.preventDefault();
     setError(null);
 
+    const isEdit = Boolean(initialData);
     const payload = {
       status: formData.status,
       approach: formData.approach,
-      code: formData.code.trim() ? formData.code : undefined,
-      notes: formData.notes.trim() || undefined,
+      code: formData.code.trim() ? formData.code : isEdit ? '' : undefined,
+      notes: formData.notes.trim() || (isEdit ? '' : undefined),
     };
 
     if (formData.timeTakenMinutes !== '') {
@@ -171,6 +160,8 @@ export default function AttemptFormModal({
         return;
       }
       payload.timeTakenMinutes = parsedTime;
+    } else if (isEdit) {
+      payload.timeTakenMinutes = null;
     }
 
     if (formData.attemptDate) {
@@ -246,7 +237,7 @@ export default function AttemptFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/80 backdrop-blur-md animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) onClose();
       }}
@@ -254,7 +245,8 @@ export default function AttemptFormModal({
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-3xl max-h-[94dvh] sm:max-h-[88vh] flex flex-col bg-surface border border-line/80 rounded-xl sm:rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden animate-in zoom-in-95 duration-150"
+        tabIndex={-1}
+        className="w-full max-w-3xl max-h-[94dvh] sm:max-h-[88vh] flex flex-col bg-surface border border-line/80 rounded-xl sm:rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden focus:outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby="attempt-modal-title"
@@ -356,11 +348,12 @@ export default function AttemptFormModal({
             {/* Section 2: Attempt Date & Time Spent */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
               <div>
-                <label className="block text-xs font-semibold text-text uppercase tracking-wider font-mono mb-1.5">
+                <label htmlFor="attempt-date-input" className="block text-xs font-semibold text-text uppercase tracking-wider font-mono mb-1.5">
                   Attempt Date
                 </label>
                 <div className="relative">
                   <input
+                    id="attempt-date-input"
                     type="date"
                     value={formData.attemptDate}
                     onChange={(e) =>
@@ -377,7 +370,7 @@ export default function AttemptFormModal({
 
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
-                  <label className="block text-xs font-semibold text-text uppercase tracking-wider font-mono">
+                  <label htmlFor="attempt-time-input" className="block text-xs font-semibold text-text uppercase tracking-wider font-mono">
                     Time Spent (mins)
                   </label>
                   <div className="flex items-center gap-1">
@@ -404,6 +397,7 @@ export default function AttemptFormModal({
                 </div>
                 <div className="relative">
                   <input
+                    id="attempt-time-input"
                     type="number"
                     min="0"
                     step="1"
@@ -456,7 +450,7 @@ export default function AttemptFormModal({
                   <div className="p-1 rounded-md bg-surface-2 border border-line text-muted shrink-0">
                     <FileText className="w-3.5 h-3.5" />
                   </div>
-                  <label className="text-xs font-semibold text-text uppercase tracking-wider font-mono truncate">
+                  <label htmlFor="attempt-notes-textarea" className="text-xs font-semibold text-text uppercase tracking-wider font-mono truncate">
                     Practice Notes & Key Takeaways
                   </label>
                 </div>
@@ -465,6 +459,7 @@ export default function AttemptFormModal({
                 </span>
               </div>
               <textarea
+                id="attempt-notes-textarea"
                 rows={3}
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}

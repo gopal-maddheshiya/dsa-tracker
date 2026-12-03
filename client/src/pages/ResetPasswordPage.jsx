@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../api/auth.api';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +19,15 @@ export default function ResetPasswordPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const validate = () => {
     const errors = {};
@@ -63,7 +72,7 @@ export default function ResetPasswordPage() {
       }
 
       setSuccess(true);
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         navigate('/dashboard', { replace: true });
       }, 1500);
     } catch (err) {
@@ -120,7 +129,7 @@ export default function ResetPasswordPage() {
           <div>
             <label
               htmlFor="new-password"
-              className="block text-xs font-medium text-text-secondary mb-1.5"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
             >
               New Password
             </label>
@@ -137,14 +146,16 @@ export default function ResetPasswordPage() {
               placeholder="••••••••"
               disabled={submitting}
               autoComplete="new-password"
-              className={
+              ariaInvalid={Boolean(fieldErrors.password)}
+              ariaDescribedBy={fieldErrors.password ? 'reset-password-error' : undefined}
+              className={`rounded-xl bg-black/40 text-white placeholder:text-zinc-500 ${
                 fieldErrors.password
-                  ? 'border-danger focus:border-danger focus:ring-danger'
-                  : ''
-              }
+                  ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/20'
+                  : 'border-white/[0.12] hover:border-white/[0.2] focus:border-amber-500/70 focus:ring-amber-500/20'
+              }`}
             />
             {fieldErrors.password && (
-              <p className="mt-1 text-[11px] text-danger font-medium">
+              <p id="reset-password-error" className="mt-1 text-[11px] text-rose-400 font-medium">
                 {fieldErrors.password}
               </p>
             )}
@@ -154,7 +165,7 @@ export default function ResetPasswordPage() {
           <div>
             <label
               htmlFor="confirm-password"
-              className="block text-xs font-medium text-text-secondary mb-1.5"
+              className="block text-xs font-medium text-zinc-300 mb-1.5"
             >
               Confirm New Password
             </label>
@@ -171,14 +182,16 @@ export default function ResetPasswordPage() {
               placeholder="••••••••"
               disabled={submitting}
               autoComplete="new-password"
-              className={
+              ariaInvalid={Boolean(fieldErrors.confirmPassword)}
+              ariaDescribedBy={fieldErrors.confirmPassword ? 'reset-confirm-error' : undefined}
+              className={`rounded-xl bg-black/40 text-white placeholder:text-zinc-500 ${
                 fieldErrors.confirmPassword
-                  ? 'border-danger focus:border-danger focus:ring-danger'
-                  : ''
-              }
+                  ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/20'
+                  : 'border-white/[0.12] hover:border-white/[0.2] focus:border-amber-500/70 focus:ring-amber-500/20'
+              }`}
             />
             {fieldErrors.confirmPassword && (
-              <p className="mt-1 text-[11px] text-danger font-medium">
+              <p id="reset-confirm-error" className="mt-1 text-[11px] text-rose-400 font-medium">
                 {fieldErrors.confirmPassword}
               </p>
             )}

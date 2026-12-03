@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 /**
  * DeleteConfirmModal
@@ -16,15 +17,12 @@ export default function DeleteConfirmModal({
   confirmLabel = 'Delete Problem',
 }) {
   const [loading, setLoading] = useState(false);
-  const triggerRef = useRef(null);
+  const [error, setError] = useState('');
+  const modalRef = useFocusTrap(isOpen);
 
-  // Focus restoration to opening trigger
   useEffect(() => {
     if (isOpen) {
-      triggerRef.current = document.activeElement;
-    } else if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
-      triggerRef.current.focus();
-      triggerRef.current = null;
+      setError('');
     }
   }, [isOpen]);
 
@@ -53,11 +51,12 @@ export default function DeleteConfirmModal({
 
   const handleConfirm = async () => {
     setLoading(true);
+    setError('');
     try {
       await onConfirm();
       onClose();
-    } catch {
-      // Error handled by parent
+    } catch (err) {
+      setError(err?.message || 'Failed to complete delete action. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -65,13 +64,15 @@ export default function DeleteConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-[2px] animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-[2px] animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) onClose();
       }}
     >
       <div
-        className="w-full max-w-md bg-surface border border-line rounded-xl shadow-elevated overflow-hidden"
+        ref={modalRef}
+        tabIndex={-1}
+        className="w-full max-w-md bg-surface border border-line rounded-xl shadow-elevated overflow-hidden focus:outline-none"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="delete-dialog-title"
@@ -102,6 +103,15 @@ export default function DeleteConfirmModal({
           <div className="p-3 rounded-lg bg-surface-2/60 border border-line text-[11px] text-muted leading-relaxed">
             <span className="text-danger font-medium">Permanent Action:</span> {warningText}
           </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="p-3 rounded-lg bg-danger/10 border border-danger/30 text-xs text-danger"
+            >
+              {error}
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line">
             <button

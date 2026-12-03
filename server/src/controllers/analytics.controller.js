@@ -1,7 +1,29 @@
 const mongoose = require('mongoose');
 const Problem = require('../models/Problem');
 const Attempt = require('../models/Attempt');
+const User = require('../models/User');
 const { calculatePriorityScore } = require('../utils/priorityScore');
+
+function resolveTimeZone(rawTz) {
+  if (rawTz && typeof rawTz === 'string') {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: rawTz.trim() });
+      return rawTz.trim();
+    } catch (_) {
+      // Fallback to UTC
+    }
+  }
+  return 'UTC';
+}
+
+function formatDateInTimeZone(date, timeZone = 'UTC') {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
 
 /**
  * @desc    Get dashboard summary statistics
@@ -13,16 +35,54 @@ const getSummary = async (req, res, next) => {
     const userId = new mongoose.Types.ObjectId(req.user.userId);
 
     // Parallel counts and aggregations
-    const [totalProblems, totalAttempted, totalSolved, difficultyAggregation] =
-      await Promise.all([
-        Problem.countDocuments({ userId }),
-        Attempt.countDocuments({ userId }),
-        Attempt.countDocuments({ userId, status: 'solved' }),
-        Problem.aggregate([
-          { $match: { userId } },
-          { $group: { _id: '$difficulty', count: { $sum: 1 } } },
-        ]),
-      ]);
+    const [
+      totalProblems,
+      totalAttempted,
+      totalSolved,
+      solvedProblemsAgg,
+      difficultyAggregation,
+    ] = await Promise.all([
+      Problem.countDocuments({ userId }),
+      Attempt.countDocuments({ userId }),
+      Attempt.countDocuments({ userId, status: 'solved' }),
+      Problem.aggregate([
+        { $match: { userId } },
+        {
+          $lookup: {
+            from: 'attempts',
+            let: { pId: '$_id', uId: '$userId' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $eq: ['$problemId', '$$pId'] },
+                      { $eq: ['$userId', '$$uId'] },
+                    ],
+                  },
+                },
+              },
+              { $sort: { attemptedAt: -1, _id: -1 } },
+              { $limit: 1 },
+              { $project: { _id: 0, status: 1 } },
+            ],
+            as: 'latestAttemptArray',
+          },
+        },
+        {
+          $match: {
+            'latestAttemptArray.0.status': 'solved',
+          },
+        },
+        { $count: 'count' },
+      ]),
+      Problem.aggregate([
+        { $match: { userId } },
+        { $group: { _id: '$difficulty', count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const solvedProblemsCount = solvedProblemsAgg?.[0]?.count || 0;
 
     // Map difficulty counts ensuring all 3 standard categories exist
     const diffMap = { easy: 0, medium: 0, hard: 0 };
@@ -45,6 +105,7 @@ const getSummary = async (req, res, next) => {
         totalProblems,
         totalAttempted,
         totalSolved,
+        solvedProblemsCount,
         difficultyBreakdown,
       },
     });
@@ -157,16 +218,10 @@ const getTopicAnalytics = async (req, res, next) => {
 const getTrend = async (req, res, next) => {
   try {
     const userId = new mongoose.Types.ObjectId(req.user.userId);
+    const userTimezone = resolveTimeZone(req.query.tz || req.query.timezone);
 
-    const pipeline = [
-      // 1. Only count solved attempts belonging to authenticated user
-      {
-        $match: {
-          userId,
-          status: 'solved',
-        },
-      },
-      // 2. Group by weekly bucket starting Monday in UTC
+    const makeWeeklyPipeline = (matchFilter) => [
+      { $match: matchFilter },
       {
         $group: {
           _id: {
@@ -176,19 +231,17 @@ const getTrend = async (req, res, next) => {
                 $dateTrunc: {
                   date: '$attemptedAt',
                   unit: 'week',
-                  timezone: 'UTC',
+                  timezone: userTimezone,
                   startOfWeek: 'monday',
                 },
               },
-              timezone: 'UTC',
+              timezone: userTimezone,
             },
           },
           count: { $sum: 1 },
         },
       },
-      // 3. Chronological sorting
       { $sort: { _id: 1 } },
-      // 4. Project clean output
       {
         $project: {
           _id: 0,
@@ -198,12 +251,16 @@ const getTrend = async (req, res, next) => {
       },
     ];
 
-    const trend = await Attempt.aggregate(pipeline);
+    const [trend, attemptTrend] = await Promise.all([
+      Attempt.aggregate(makeWeeklyPipeline({ userId, status: 'solved' })),
+      Attempt.aggregate(makeWeeklyPipeline({ userId })),
+    ]);
 
     return res.status(200).json({
       success: true,
       data: {
         trend,
+        attemptTrend,
       },
     });
   } catch (error) {
@@ -219,18 +276,7 @@ const getTrend = async (req, res, next) => {
 const getHeatmap = async (req, res, next) => {
   try {
     const userId = new mongoose.Types.ObjectId(req.user.userId);
-
-    // Support client timezone (e.g. 'Asia/Kolkata', 'America/New_York', or UTC)
-    let userTimezone = 'UTC';
-    const reqTz = req.query.tz || req.query.timezone;
-    if (reqTz && typeof reqTz === 'string') {
-      try {
-        Intl.DateTimeFormat(undefined, { timeZone: reqTz.trim() });
-        userTimezone = reqTz.trim();
-      } catch (_) {
-        userTimezone = 'UTC';
-      }
-    }
+    const userTimezone = resolveTimeZone(req.query.tz || req.query.timezone);
 
     const pipeline = [
       // 1. Filter attempts belonging strictly to authenticated user
@@ -283,7 +329,17 @@ const getRevisionQueue = async (req, res, next) => {
     const userId = new mongoose.Types.ObjectId(req.user.userId);
 
     // Support injectable 'now' timestamp for deterministic unit testing
-    const referenceTime = req.query.now ? new Date(req.query.now) : new Date();
+    let referenceTime = new Date();
+    if (req.query.now) {
+      const parsedNow = new Date(req.query.now);
+      if (Number.isNaN(parsedNow.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid reference timestamp format',
+        });
+      }
+      referenceTime = parsedNow;
+    }
 
     const pipeline = [
       // 1. Match problems belonging to authenticated user
@@ -327,15 +383,20 @@ const getRevisionQueue = async (req, res, next) => {
       },
     ];
 
-    const problemsWithLatest = await Problem.aggregate(pipeline);
+    const [problemsWithLatest, userDoc] = await Promise.all([
+      Problem.aggregate(pipeline),
+      User.findById(userId).select('reviewPreset').lean(),
+    ]);
+    const reviewPreset = userDoc?.reviewPreset || 'balanced';
 
-    // Compute priority score for each problem using the transparent formula
+    // Compute priority score for each problem using the user's spaced repetition preset
     const queue = problemsWithLatest.map((p) => {
       const latest = p.latestAttempt;
       const scoreData = calculatePriorityScore(
         latest.status,
         latest.attemptedAt,
-        referenceTime
+        referenceTime,
+        reviewPreset
       );
 
       return {
@@ -389,7 +450,8 @@ const getRevisionQueue = async (req, res, next) => {
 const getAdvancedAnalytics = async (req, res, next) => {
   try {
     const userId = new mongoose.Types.ObjectId(req.user.userId);
-    const scope = req.query.scope || 'all'; // '30d', '90d', 'all'
+    const scope = ['30d', '90d', 'all'].includes(req.query.scope) ? req.query.scope : 'all';
+    const userTimezone = resolveTimeZone(req.query.tz || req.query.timezone);
 
     let dateMatch = {};
     if (scope === '30d') {
@@ -487,35 +549,46 @@ const getAdvancedAnalytics = async (req, res, next) => {
     });
 
     const firstTryAccuracyPct = totalAttemptedProblems > 0 ? Math.round((firstTryCount / totalAttemptedProblems) * 100) : 0;
-    const retentionRatePct = repeatAttemptsTotal > 0 ? Math.round((repeatAttemptsSolved / repeatAttemptsTotal) * 100) : (firstTryAccuracyPct || 100);
+    const retentionRatePct =
+      repeatAttemptsTotal > 0
+        ? Math.round((repeatAttemptsSolved / repeatAttemptsTotal) * 100)
+        : firstTryAccuracyPct;
 
-    // 6. Day of week productivity rhythm (scoped to selected time range)
+    // 6. Day of week productivity rhythm (scoped to selected time range in user timezone)
     const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: userTimezone,
+      weekday: 'short',
+    });
     const dayCounts = [0, 0, 0, 0, 0, 0, 0];
     let weekdayCount = 0;
     let weekendCount = 0;
 
     attempts.forEach((a) => {
       const d = new Date(a.attemptedAt);
-      const dayIdx = d.getUTCDay();
-      dayCounts[dayIdx] += 1;
-      if (dayIdx === 0 || dayIdx === 6) {
-        weekendCount += 1;
-      } else {
-        weekdayCount += 1;
+      const shortDay = weekdayFormatter.format(d);
+      const dayIdx = daysOfWeek.indexOf(shortDay);
+      if (dayIdx >= 0) {
+        dayCounts[dayIdx] += 1;
+        if (dayIdx === 0 || dayIdx === 6) {
+          weekendCount += 1;
+        } else {
+          weekdayCount += 1;
+        }
       }
     });
 
-    let peakDayIdx = 0;
-    let maxDayCount = -1;
+    let peakDayIdx = -1;
+    let maxDayCount = 0;
     dayCounts.forEach((c, idx) => {
       if (c > maxDayCount) {
         maxDayCount = c;
         peakDayIdx = idx;
       }
     });
+    const peakDayLabel = peakDayIdx >= 0 ? daysOfWeek[peakDayIdx] : null;
 
-    // Streaks represent all-time consistency and discipline
+    // Streaks represent all-time consistency and discipline in user timezone
     let allAttemptsForStreak = attempts;
     if (scope !== 'all') {
       allAttemptsForStreak = await Attempt.find({ userId }).select('attemptedAt').lean();
@@ -524,7 +597,7 @@ const getAdvancedAnalytics = async (req, res, next) => {
     const uniqueActiveDates = new Set();
     allAttemptsForStreak.forEach((a) => {
       if (a.attemptedAt) {
-        uniqueActiveDates.add(new Date(a.attemptedAt).toISOString().slice(0, 10));
+        uniqueActiveDates.add(formatDateInTimeZone(new Date(a.attemptedAt), userTimezone));
       }
     });
 
@@ -534,18 +607,17 @@ const getAdvancedAnalytics = async (req, res, next) => {
     let tempStreak = 0;
 
     if (sortedDates.length > 0) {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const yesterdayDate = new Date();
-      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-      const yesterdayStr = yesterdayDate.toISOString().slice(0, 10);
+      const todayStr = formatDateInTimeZone(new Date(), userTimezone);
+      const todayMidnightUtc = Date.parse(`${todayStr}T00:00:00.000Z`);
+      const yesterdayStr = new Date(todayMidnightUtc - 86400000).toISOString().slice(0, 10);
 
       for (let i = 0; i < sortedDates.length; i++) {
         if (i === 0) {
           tempStreak = 1;
         } else {
-          const prev = new Date(sortedDates[i - 1]);
-          const curr = new Date(sortedDates[i]);
-          const diffDays = Math.round((curr - prev) / (1000 * 60 * 60 * 24));
+          const prevMs = Date.parse(`${sortedDates[i - 1]}T00:00:00.000Z`);
+          const currMs = Date.parse(`${sortedDates[i]}T00:00:00.000Z`);
+          const diffDays = Math.round((currMs - prevMs) / 86400000);
           if (diffDays === 1) {
             tempStreak += 1;
           } else {
@@ -561,9 +633,9 @@ const getAdvancedAnalytics = async (req, res, next) => {
       if (lastActive === todayStr || lastActive === yesterdayStr) {
         currentStreak = 1;
         for (let i = sortedDates.length - 1; i > 0; i--) {
-          const curr = new Date(sortedDates[i]);
-          const prev = new Date(sortedDates[i - 1]);
-          const diffDays = Math.round((curr - prev) / (1000 * 60 * 60 * 24));
+          const currMs = Date.parse(`${sortedDates[i]}T00:00:00.000Z`);
+          const prevMs = Date.parse(`${sortedDates[i - 1]}T00:00:00.000Z`);
+          const diffDays = Math.round((currMs - prevMs) / 86400000);
           if (diffDays === 1) {
             currentStreak += 1;
           } else {
@@ -573,7 +645,7 @@ const getAdvancedAnalytics = async (req, res, next) => {
       }
     }
 
-    // 7. Topic Mastery Matrix
+    // 7. Topic Mastery Matrix (distinct solved problems vs distinct tracked problems)
     const topicStatsMap = new Map();
     problems.forEach((p) => {
       if (Array.isArray(p.topics)) {
@@ -584,6 +656,7 @@ const getAdvancedAnalytics = async (req, res, next) => {
               problemCount: 0,
               totalAttempts: 0,
               solvedAttempts: 0,
+              solvedProblemIds: new Set(),
               times: [],
             });
           }
@@ -593,13 +666,17 @@ const getAdvancedAnalytics = async (req, res, next) => {
     });
 
     attempts.forEach((a) => {
-      const p = problemMap.get(a.problemId?.toString());
+      const pid = a.problemId?.toString();
+      const p = problemMap.get(pid);
       if (p && Array.isArray(p.topics)) {
         p.topics.forEach((t) => {
           const stat = topicStatsMap.get(t);
           if (stat) {
             stat.totalAttempts += 1;
-            if (a.status === 'solved') stat.solvedAttempts += 1;
+            if (a.status === 'solved') {
+              stat.solvedAttempts += 1;
+              if (pid) stat.solvedProblemIds.add(pid);
+            }
             if (a.timeTakenMinutes > 0) stat.times.push(a.timeTakenMinutes);
           }
         });
@@ -608,6 +685,7 @@ const getAdvancedAnalytics = async (req, res, next) => {
 
     const topicMastery = Array.from(topicStatsMap.values())
       .map((item) => {
+        const solvedProblemsCount = Math.min(item.solvedProblemIds.size, item.problemCount);
         const solveRate = item.totalAttempts > 0 ? Math.round((item.solvedAttempts / item.totalAttempts) * 100) : 0;
         const avgTime = item.times.length > 0 ? Math.round(item.times.reduce((s, v) => s + v, 0) / item.times.length) : 0;
         let masteryTier = 'Needs Practice';
@@ -621,6 +699,7 @@ const getAdvancedAnalytics = async (req, res, next) => {
           problemCount: item.problemCount,
           totalAttempts: item.totalAttempts,
           solvedAttempts: item.solvedAttempts,
+          solvedProblemsCount,
           solveRate,
           avgTimeMinutes: avgTime,
           masteryTier,
@@ -644,7 +723,7 @@ const getAdvancedAnalytics = async (req, res, next) => {
             Medium: avgTimeByDifficulty.medium,
             Hard: avgTimeByDifficulty.hard,
           },
-          fastestSolveMinutes: fastestSolveMinutes ?? avgTimeMinutes,
+          fastestSolveMinutes,
         },
         platformDistribution: platformDistribution.map((p) => ({
           platform:
@@ -683,8 +762,8 @@ const getAdvancedAnalytics = async (req, res, next) => {
             day: label,
             count: dayCounts[idx],
           })),
-          peakDay: daysOfWeek[peakDayIdx],
-          peakProductivityDay: daysOfWeek[peakDayIdx],
+          peakDay: peakDayLabel,
+          peakProductivityDay: peakDayLabel,
           weekdayCount,
           weekendCount,
           currentStreak,
@@ -692,7 +771,7 @@ const getAdvancedAnalytics = async (req, res, next) => {
         },
         topicMastery: topicMastery.map((item) => ({
           ...item,
-          solvedCount: item.solvedAttempts,
+          solvedCount: item.solvedProblemsCount,
           totalProblems: item.problemCount,
           successRate: item.solveRate,
           confidenceScore: Math.min(100, Math.round(item.solveRate * 0.7 + Math.min(item.totalAttempts * 5, 30))),

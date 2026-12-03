@@ -36,7 +36,13 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
   const [isInitializing, setIsInitializing] = useState(true);
   const [isConnecting, setIsConnecting] = useState(false);
   const [initError, setInitError] = useState(null);
+  const [sdkUnavailable, setSdkUnavailable] = useState(false);
   const tokenClientRef = useRef(null);
+  const onCredentialRef = useRef(onCredentialReceived);
+
+  useEffect(() => {
+    onCredentialRef.current = onCredentialReceived;
+  }, [onCredentialReceived]);
 
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
@@ -65,8 +71,8 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
               console.warn('Google Sign-In response error:', tokenResponse.error);
               return;
             }
-            if (tokenResponse?.access_token && onCredentialReceived) {
-              onCredentialReceived({ accessToken: tokenResponse.access_token });
+            if (tokenResponse?.access_token && onCredentialRef.current) {
+              onCredentialRef.current({ accessToken: tokenResponse.access_token });
             }
           },
           error_callback: (err) => {
@@ -75,6 +81,7 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
           },
         });
 
+        setSdkUnavailable(false);
         setIsInitializing(false);
       } catch (err) {
         if (!isCancelled) {
@@ -94,6 +101,7 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
         } else if (attempts > 30) {
           clearInterval(interval);
           if (!isCancelled) {
+            setSdkUnavailable(true);
             setIsInitializing(false);
           }
         }
@@ -109,10 +117,10 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
     return () => {
       isCancelled = true;
     };
-  }, [clientId, onCredentialReceived]);
+  }, [clientId]);
 
   const handleClick = () => {
-    if (disabled || isConnecting) return;
+    if (disabled || isConnecting || isInitializing) return;
 
     if (tokenClientRef.current) {
       setIsConnecting(true);
@@ -123,15 +131,16 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
         setIsConnecting(false);
       }
     } else if (window.google?.accounts?.id) {
-      // Fallback to Google ID One-Tap if OAuth2 client is initializing
       window.google.accounts.id.prompt();
+    } else {
+      setSdkUnavailable(true);
     }
   };
 
-  if (initError) {
+  if (initError || sdkUnavailable) {
     return (
-      <div className="w-full py-2 px-3 rounded-xl border border-line bg-surface-2 text-center text-[11px] text-muted font-mono">
-        {initError}
+      <div className="w-full py-2.5 px-3 rounded-xl border border-white/[0.1] bg-white/[0.03] text-center text-[11px] text-zinc-400 font-mono">
+        {initError || 'Google Sign-In unavailable (check script or popup blocker)'}
       </div>
     );
   }

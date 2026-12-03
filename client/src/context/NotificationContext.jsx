@@ -6,7 +6,19 @@ import { webPush } from '../lib/webPush';
 const NotificationContext = createContext(null);
 
 const STORAGE_KEY_PREFIX = 'dsa_notifications_state_';
-const DEVICE_ALERT_DATE_KEY = 'dsa_last_device_alert_date';
+const DEVICE_ALERT_DATE_PREFIX = 'dsa_last_device_alert_date_';
+
+function getLocalDateString(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
 
 /**
  * Computes deterministic relative time label
@@ -38,11 +50,17 @@ export function NotificationProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [devicePermission, setDevicePermission] = useState(() => webPush.getPermission());
+  const fetchSeqRef = useRef(0);
+  const notificationsRef = useRef([]);
 
-  // Storage key isolated per user
-  const storageKey = useMemo(() => {
-    return user?.id || user?._id ? `${STORAGE_KEY_PREFIX}${user.id || user._id}` : `${STORAGE_KEY_PREFIX}guest`;
-  }, [user]);
+  useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
+
+  // Storage & alert keys isolated per user
+  const userKey = user?.id || user?._id || 'guest';
+  const storageKey = useMemo(() => `${STORAGE_KEY_PREFIX}${userKey}`, [userKey]);
+  const deviceAlertDateKey = useMemo(() => `${DEVICE_ALERT_DATE_PREFIX}${userKey}`, [userKey]);
 
   // Read saved state (read IDs, dismissed IDs) from localStorage
   const loadSavedState = useCallback(() => {
@@ -70,8 +88,12 @@ export function NotificationProvider({ children }) {
    * Fetches data from revision-queue, topics, and heatmap to generate real notifications
    */
   const fetchAndGenerateNotifications = useCallback(async () => {
+    const reqId = ++fetchSeqRef.current;
+
     if (!isAuthenticated) {
+      setIsOpen(false);
       setNotifications([]);
+      setLoading(false);
       return;
     }
 
@@ -88,8 +110,10 @@ export function NotificationProvider({ children }) {
         analyticsApi.getHeatmap(),
       ]);
 
+      if (reqId !== fetchSeqRef.current) return;
+
       const items = [];
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = getLocalDateString();
 
       // 1. Spaced Repetition Due & Overdue Items
       if (queueRes.status === 'fulfilled' && Array.isArray(queueRes.value?.data?.queue)) {
@@ -102,12 +126,17 @@ export function NotificationProvider({ children }) {
           if (isOverdue) {
             const notifId = `rev-overdue-${problem.id}`;
             if (!dismissedSet.has(notifId)) {
+              const overdueDays = Math.max(
+                0.1,
+                Number((problem.daysSinceLastAttempt - problem.intervalDays).toFixed(1))
+              );
+              const priorityDisplay = Number(problem.priorityScore || 0).toFixed(1);
               items.push({
                 id: notifId,
                 category: 'revisions',
                 urgency: 'high',
                 title: `Overdue: ${problem.title}`,
-                message: `Exceeded spaced interval by ${problem.daysSinceLastAttempt - problem.intervalDays} day(s). Priority score: ${problem.priorityScore.toFixed(1)}.`,
+                message: `Exceeded spaced interval by ${overdueDays} day(s). Priority score: ${priorityDisplay}.`,
                 timestamp: problem.lastAttemptedAt,
                 timeLabel: getRelativeTimeLabel(problem.lastAttemptedAt),
                 badge: 'OVERDUE',
@@ -230,30 +259,33 @@ export function NotificationProvider({ children }) {
         return (urgencyOrder[a.urgency] ?? 2) - (urgencyOrder[b.urgency] ?? 2);
       });
 
+      if (reqId !== fetchSeqRef.current) return;
       setNotifications(items);
 
       // Auto-dispatch device push notification if permission is granted and there are high-urgency items
       if (webPush.getPermission() === 'granted') {
         const overdueItems = items.filter((n) => n.badge === 'OVERDUE' && !n.read);
         if (overdueItems.length > 0) {
-          const lastAlertDate = localStorage.getItem(DEVICE_ALERT_DATE_KEY);
+          const lastAlertDate = localStorage.getItem(deviceAlertDateKey);
           if (lastAlertDate !== todayStr) {
             webPush.sendNotification({
-              title: `⚡ DSA Tracker · ${overdueItems.length} Revision${overdueItems.length > 1 ? 's' : ''} Overdue`,
+              title: `DSA Tracker · ${overdueItems.length} Revision${overdueItems.length > 1 ? 's' : ''} Overdue`,
               body: `${overdueItems[0].title} is due for spaced review. Tap to refresh recall!`,
               url: '/revision',
               tag: 'dsa-overdue-alert',
             });
-            localStorage.setItem(DEVICE_ALERT_DATE_KEY, todayStr);
+            localStorage.setItem(deviceAlertDateKey, todayStr);
           }
         }
       }
     } catch (err) {
       console.warn('Failed to generate notifications:', err);
     } finally {
-      setLoading(false);
+      if (reqId === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [isAuthenticated, loadSavedState]);
+  }, [isAuthenticated, loadSavedState, deviceAlertDateKey]);
 
   // Initial fetch and window focus refresh with 30s throttling
   const lastFocusFetchRef = useRef(Date.now());
@@ -273,45 +305,35 @@ export function NotificationProvider({ children }) {
     return () => window.removeEventListener('focus', handleFocus);
   }, [fetchAndGenerateNotifications]);
 
-  // Actions
+  // Actions (keep localStorage side-effects outside functional state updaters)
   const markAsRead = useCallback((id) => {
-    setNotifications((prev) => {
-      const updated = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
-      const { readIds, dismissedIds } = loadSavedState();
-      const newReadIds = Array.from(new Set([...readIds, id]));
-      saveState(newReadIds, dismissedIds);
-      return updated;
-    });
+    const { readIds, dismissedIds } = loadSavedState();
+    const newReadIds = Array.from(new Set([...readIds, id]));
+    saveState(newReadIds, dismissedIds);
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   }, [loadSavedState, saveState]);
 
   const markAllAsRead = useCallback(() => {
-    setNotifications((prev) => {
-      const updated = prev.map((n) => ({ ...n, read: true }));
-      const { dismissedIds } = loadSavedState();
-      const allIds = prev.map((n) => n.id);
-      saveState(allIds, dismissedIds);
-      return updated;
-    });
+    const { readIds, dismissedIds } = loadSavedState();
+    const allIds = notificationsRef.current.map((n) => n.id);
+    const mergedReadIds = Array.from(new Set([...readIds, ...allIds]));
+    saveState(mergedReadIds, dismissedIds);
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, [loadSavedState, saveState]);
 
   const dismiss = useCallback((id) => {
-    setNotifications((prev) => {
-      const updated = prev.filter((n) => n.id !== id);
-      const { readIds, dismissedIds } = loadSavedState();
-      const newDismissedIds = Array.from(new Set([...dismissedIds, id]));
-      saveState(readIds, newDismissedIds);
-      return updated;
-    });
+    const { readIds, dismissedIds } = loadSavedState();
+    const newDismissedIds = Array.from(new Set([...dismissedIds, id]));
+    saveState(readIds, newDismissedIds);
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
   }, [loadSavedState, saveState]);
 
   const clearAll = useCallback(() => {
-    setNotifications((prev) => {
-      const allIds = prev.map((n) => n.id);
-      const { readIds, dismissedIds } = loadSavedState();
-      const newDismissed = Array.from(new Set([...dismissedIds, ...allIds]));
-      saveState(readIds, newDismissed);
-      return [];
-    });
+    const { readIds, dismissedIds } = loadSavedState();
+    const allIds = notificationsRef.current.map((n) => n.id);
+    const newDismissed = Array.from(new Set([...dismissedIds, ...allIds]));
+    saveState(readIds, newDismissed);
+    setNotifications([]);
   }, [loadSavedState, saveState]);
 
   const toggleOpen = useCallback(() => {

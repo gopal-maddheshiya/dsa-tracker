@@ -93,7 +93,7 @@ export default function ProblemTable({
               <th scope="col" className="py-2.5 px-2 font-semibold whitespace-nowrap w-[116px] xl:w-[184px]">
                 Topics
               </th>
-              <th scope="col" className="py-2.5 px-2 font-semibold whitespace-nowrap w-[112px] xl:w-[116px]">
+              <th scope="col" className="py-2.5 px-2 font-semibold whitespace-nowrap w-[124px] xl:w-[128px]">
                 <button
                   type="button"
                   onClick={() => onSort?.('status')}
@@ -103,7 +103,7 @@ export default function ProblemTable({
                   {renderSortIndicator('status')}
                 </button>
               </th>
-              <th scope="col" className="hidden lg:table-cell py-2.5 px-2 font-semibold whitespace-nowrap tracking-normal w-[104px] xl:w-[112px]">
+              <th scope="col" className="hidden lg:table-cell py-2.5 px-2 font-semibold whitespace-nowrap tracking-normal w-[100px] xl:w-[108px]">
                 <button
                   type="button"
                   onClick={() => onSort?.('lastAttempt')}
@@ -113,7 +113,7 @@ export default function ProblemTable({
                   {renderSortIndicator('lastAttempt')}
                 </button>
               </th>
-              <th scope="col" className="py-2.5 px-2.5 font-semibold text-right whitespace-nowrap w-[172px] xl:w-[176px]">
+              <th scope="col" className="py-2.5 px-2 font-semibold text-right whitespace-nowrap w-[160px] xl:w-[168px]">
                 Actions
               </th>
             </tr>
@@ -194,7 +194,7 @@ export default function ProblemTable({
                   </td>
 
                   {/* Status & Approach */}
-                  <td className="py-2.5 px-2 whitespace-nowrap w-[112px] xl:w-[116px]">
+                  <td className="py-2.5 px-2 whitespace-nowrap w-[124px] xl:w-[128px]">
                     <div className="flex flex-col gap-0.5 items-start">
                       <StatusBadge status={latest?.status || null} />
                       {latest?.approach && (
@@ -227,12 +227,12 @@ export default function ProblemTable({
                   </td>
 
                   {/* Last Attempt */}
-                  <td className="hidden lg:table-cell py-2.5 px-2 whitespace-nowrap font-mono text-muted text-xs w-[104px] xl:w-[112px]">
+                  <td className="hidden lg:table-cell py-2.5 px-2 whitespace-nowrap font-mono text-muted text-xs w-[100px] xl:w-[108px]">
                     {formatRelativeDate(latest?.attemptedAt)}
                   </td>
 
                   {/* Actions (Streamlined compact ergonomics) */}
-                  <td className="py-2.5 px-2.5 text-right whitespace-nowrap w-[172px] xl:w-[176px]">
+                  <td className="py-2.5 px-2 text-right whitespace-nowrap w-[160px] xl:w-[168px]">
                     <div className="flex items-center justify-end gap-1">
                       {/* Code / Logs View Button */}
                       <button
@@ -254,10 +254,10 @@ export default function ProblemTable({
                       <button
                         type="button"
                         onClick={() => onLogAttempt(problem)}
-                        className="h-7 inline-flex items-center gap-1 px-1.5 rounded-md text-[11px] font-mono font-medium bg-surface-2 hover:bg-accent hover:text-white text-text-secondary hover:border-accent border border-line shadow-xs transition-all duration-150 active:scale-95"
+                        className="group/log h-7 inline-flex items-center gap-1 px-1.5 rounded-md text-[11px] font-mono font-medium bg-surface-2 hover:bg-accent hover:text-white text-text-secondary hover:border-accent border border-line shadow-xs transition-all duration-150 active:scale-95"
                         title="Log practice attempt"
                       >
-                        <Plus className="w-3 h-3 text-accent group-hover:text-inherit" />
+                        <Plus className="w-3 h-3 text-accent group-hover/log:text-inherit" />
                         <span>Log</span>
                       </button>
 

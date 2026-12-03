@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema(
       required: [true, 'Name is required'],
       trim: true,
       minlength: [1, 'Name cannot be empty'],
+      maxlength: [120, 'Name cannot exceed 120 characters'],
     },
     email: {
       type: String,
@@ -14,6 +15,7 @@ const userSchema = new mongoose.Schema(
       unique: true, // Creates unique index on email
       trim: true,
       lowercase: true,
+      maxlength: [254, 'Email cannot exceed 254 characters'],
       match: [/^\S+@\S+\.\S+$/, 'Please provide a valid email address'],
     },
     passwordHash: {
@@ -31,6 +33,7 @@ const userSchema = new mongoose.Schema(
     avatar: {
       type: String,
       trim: true,
+      maxlength: [2048, 'Avatar URL is too long'],
       default: '',
     },
     resetPasswordToken: {
@@ -48,31 +51,37 @@ const userSchema = new mongoose.Schema(
     targetRole: {
       type: String,
       trim: true,
+      maxlength: [120, 'Target role cannot exceed 120 characters'],
       default: 'Software Development Engineer',
     },
     preferredLanguage: {
       type: String,
       trim: true,
+      maxlength: [60, 'Preferred language cannot exceed 60 characters'],
       default: 'C++',
     },
     bio: {
       type: String,
       trim: true,
+      maxlength: [500, 'Bio cannot exceed 500 characters'],
       default: '',
     },
     leetcodeHandle: {
       type: String,
       trim: true,
+      maxlength: [100, 'Handle cannot exceed 100 characters'],
       default: '',
     },
     codeforcesHandle: {
       type: String,
       trim: true,
+      maxlength: [100, 'Handle cannot exceed 100 characters'],
       default: '',
     },
     githubHandle: {
       type: String,
       trim: true,
+      maxlength: [100, 'Handle cannot exceed 100 characters'],
       default: '',
     },
     dailyGoal: {

@@ -41,11 +41,13 @@ const attemptSchema = new mongoose.Schema(
     },
     code: {
       type: String,
+      maxlength: [50000, 'Code snippet cannot exceed 50,000 characters'],
       default: '',
     },
     notes: {
       type: String,
       trim: true,
+      maxlength: [10000, 'Notes cannot exceed 10,000 characters'],
       default: '',
     },
     attemptedAt: {

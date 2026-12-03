@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Copy, Check } from 'lucide-react';
 
 /**
@@ -16,6 +16,13 @@ export default function CopyButton({
   onCopySuccess = null,
 }) {
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const handleCopy = useCallback(async (e) => {
     e.stopPropagation();
@@ -39,8 +46,10 @@ export default function CopyButton({
       setCopied(true);
       if (onCopySuccess) onCopySuccess();
 
-      setTimeout(() => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
         setCopied(false);
+        timerRef.current = null;
       }, 2000);
     } catch (err) {
       console.warn('Failed to copy to clipboard:', err);
@@ -56,7 +65,7 @@ export default function CopyButton({
       aria-label={copied ? 'Copied to clipboard' : title}
       className={`relative inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium transition-all duration-200 disabled:opacity-40 disabled:pointer-events-none active:scale-95 ${
         copied
-          ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.25)]'
+          ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
           : 'bg-surface-2 hover:bg-surface-hover text-text-secondary hover:text-text border border-line'
       } ${className}`}
     >
@@ -68,7 +77,7 @@ export default function CopyButton({
           }`}
         />
         <Check
-          className={`w-3.5 h-3.5 absolute inset-0 text-emerald-400 transition-all duration-200 ${
+          className={`w-3.5 h-3.5 absolute inset-0 text-emerald-700 dark:text-emerald-400 transition-all duration-200 ${
             copied ? 'scale-100 rotate-0 opacity-100' : 'scale-0 -rotate-45 opacity-0'
           }`}
         />
@@ -78,7 +87,7 @@ export default function CopyButton({
       {label && (
         <span
           className={`transition-colors duration-200 ${
-            copied ? 'text-emerald-400 font-semibold' : 'text-text-secondary'
+            copied ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-current'
           }`}
         >
           {copied ? copiedLabel : label}

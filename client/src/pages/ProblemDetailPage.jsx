@@ -14,6 +14,8 @@ import {
   Code2,
 } from 'lucide-react';
 import problemsApi from '../api/problems.api';
+import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationContext';
 import {
   DifficultyBadge,
   StatusBadge,
@@ -65,7 +67,7 @@ function AttemptCodeViewer({ code, approach, index, onEdit }) {
       </div>
 
       {isOpen && (
-        <div className="animate-in fade-in duration-150">
+        <div className="animate-fade-in">
           <JavaCodeEditor
             value={code}
             approach={approach || 'optimal'}
@@ -88,6 +90,8 @@ function AttemptCodeViewer({ code, approach, index, onEdit }) {
 export default function ProblemDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { refreshNotifications } = useNotifications();
 
   const [problem, setProblem] = useState(null);
   const [attempts, setAttempts] = useState([]);
@@ -104,8 +108,10 @@ export default function ProblemDetailPage() {
   const [attemptActionError, setAttemptActionError] = useState(null);
 
   // Load problem details & attempts
-  const loadProblemData = useCallback(async () => {
-    setLoading(true);
+  const loadProblemData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const res = await problemsApi.getProblem(id);
@@ -120,12 +126,14 @@ export default function ProblemDetailPage() {
           : err.message || 'Failed to load problem details.'
       );
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [id]);
 
   useEffect(() => {
-    loadProblemData();
+    loadProblemData(false);
   }, [loadProblemData]);
 
   // Derived metrics
@@ -135,19 +143,21 @@ export default function ProblemDetailPage() {
 
   const latestAttempt = attempts.length > 0 ? attempts[0] : null;
 
-  // Spaced Repetition Cadence calculation
+  // Spaced Repetition Cadence calculation synced with user's active reviewPreset
   const revisionInfo = useMemo(() => {
     if (!latestAttempt) return null;
-    const intervalMap = {
-      struggled: 2,
-      revisit_needed: 5,
-      solved: 14,
+    const presetIntervals = {
+      aggressive: { struggled: 1, revisit_needed: 3, solved: 7 },
+      relaxed: { struggled: 3, revisit_needed: 7, solved: 21 },
+      balanced: { struggled: 2, revisit_needed: 5, solved: 14 },
     };
+    const intervalMap = presetIntervals[user?.reviewPreset] || presetIntervals.balanced;
     const intervalDays = intervalMap[latestAttempt.status] || 7;
     const attemptedTime = new Date(latestAttempt.attemptedAt).getTime();
-    const dueTime = attemptedTime + intervalDays * 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    const diffDays = Math.round((dueTime - now) / (1000 * 60 * 60 * 24));
+    if (Number.isNaN(attemptedTime)) return null;
+
+    const daysSinceLastAttempt = Math.floor((Date.now() - attemptedTime) / (1000 * 60 * 60 * 24));
+    const diffDays = intervalDays - daysSinceLastAttempt;
 
     let urgencyLabel = 'Upcoming';
     let urgencyColor = 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25';
@@ -171,12 +181,13 @@ export default function ProblemDetailPage() {
       urgencyLabel,
       urgencyColor,
     };
-  }, [latestAttempt]);
+  }, [latestAttempt, user?.reviewPreset]);
 
   // Handlers
   const handleEditSubmit = async (formData) => {
     await problemsApi.updateProblem(id, formData);
-    await loadProblemData();
+    await loadProblemData(true);
+    refreshNotifications();
   };
 
   const handleAttemptSubmit = async (attemptData) => {
@@ -186,7 +197,8 @@ export default function ProblemDetailPage() {
     } else {
       await problemsApi.createAttempt(id, attemptData);
     }
-    await loadProblemData();
+    await loadProblemData(true);
+    refreshNotifications();
     setEditingAttempt(null);
   };
 
@@ -204,7 +216,8 @@ export default function ProblemDetailPage() {
     if (!deletingAttemptId) return;
     try {
       await problemsApi.deleteAttempt(id, deletingAttemptId);
-      await loadProblemData();
+      await loadProblemData(true);
+      refreshNotifications();
     } catch (err) {
       setAttemptActionError(err.message || 'Failed to delete practice log.');
       throw err;
@@ -213,6 +226,7 @@ export default function ProblemDetailPage() {
 
   const handleDeleteConfirm = async () => {
     await problemsApi.deleteProblem(id);
+    refreshNotifications();
     navigate('/problems', { replace: true });
   };
 
@@ -288,7 +302,7 @@ export default function ProblemDetailPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-12 animate-in fade-in duration-200">
+    <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-12 animate-fade-in">
       {/* Restrained Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted">
         <Link
@@ -484,7 +498,10 @@ export default function ProblemDetailPage() {
           </div>
           <button
             type="button"
-            onClick={() => setIsAttemptOpen(true)}
+            onClick={() => {
+              setEditingAttempt(null);
+              setIsAttemptOpen(true);
+            }}
             className="text-xs font-mono font-medium text-accent hover:underline inline-flex items-center gap-1 self-start sm:self-auto"
           >
             <Plus className="w-3 h-3" />
@@ -591,16 +608,16 @@ export default function ProblemDetailPage() {
                           )}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted">
+                      <div className="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto">
+                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-muted min-w-0">
                           <Calendar className="w-3 h-3 text-muted shrink-0" />
-                          <span>{formattedDate} at {formattedTime}</span>
+                          <span className="truncate">{formattedDate} at {formattedTime}</span>
                           <span className="text-muted/60 hidden sm:inline">
                             ({formatRelativeDate(attempt.attemptedAt)})
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1 ml-1">
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             onClick={() => handleEditAttempt(attempt)}
@@ -709,7 +726,7 @@ export default function ProblemDetailPage() {
         isOpen={isViewLogModalOpen}
         onClose={() => setIsViewLogModalOpen(false)}
         problem={problem}
-        onEditAttempt={(att) => {
+        onEditAttempt={(_prob, att) => {
           setIsViewLogModalOpen(false);
           handleEditAttempt(att);
         }}

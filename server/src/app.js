@@ -8,6 +8,9 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
+// Trust first reverse proxy hop (e.g. Render/Vercel) so rate-limiter sees real client IP
+app.set('trust proxy', 1);
+
 // Disable Express fingerprinting
 app.disable('x-powered-by');
 
@@ -38,10 +41,9 @@ app.use(
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server, test suites)
       if (!origin) return callback(null, true);
 
-      // Check configured origins, known project Vercel domains, or localhost in development
+      // Check explicitly configured origins or localhost/LAN in non-production
       const isAllowed =
         allowedOrigins.includes(origin) ||
-        (origin.startsWith('https://dsa-tracker') && origin.endsWith('.vercel.app')) ||
         (process.env.NODE_ENV !== 'production' &&
           (origin.startsWith('http://localhost:') ||
             origin.startsWith('http://127.0.0.1:') ||
@@ -52,7 +54,9 @@ app.use(
       if (isAllowed) {
         return callback(null, true);
       }
-      return callback(new Error(`CORS policy does not allow access from origin: ${origin}`), false);
+      const corsErr = new Error(`CORS policy does not allow access from origin: ${origin}`);
+      corsErr.statusCode = 403;
+      return callback(corsErr, false);
     },
     credentials: true,
   })

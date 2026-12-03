@@ -56,7 +56,7 @@ export default function RevisionQueuePreview({
   const safeQueue = Array.isArray(queue) ? queue : [];
   const hasItems = safeQueue.length > 0;
   const displayItems = hasItems
-    ? skipFirst && safeQueue.length > 1
+    ? skipFirst
       ? safeQueue.slice(1, 5)
       : safeQueue.slice(0, 4)
     : [];
@@ -133,7 +133,7 @@ export default function RevisionQueuePreview({
           </div>
         ) : !hasItems ? (
           <div className="py-8 border border-dashed border-line rounded-xl flex flex-col items-center justify-center p-4 text-center bg-surface-2/10">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1.5">
+            <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mb-1.5">
               <CheckCircle2 className="w-4 h-4" />
             </div>
             <p className="text-xs font-semibold text-text">Queue is clear!</p>
@@ -145,6 +145,23 @@ export default function RevisionQueuePreview({
               className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-accent hover:text-accent-hover bg-accent/10 border border-accent/25 rounded-lg transition-colors"
             >
               <span>Explore problems</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        ) : displayItems.length === 0 ? (
+          <div className="py-8 border border-dashed border-line rounded-xl flex flex-col items-center justify-center p-4 text-center bg-surface-2/10">
+            <div className="w-8 h-8 rounded-full bg-accent/10 border border-accent/20 text-accent flex items-center justify-center mb-1.5">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-semibold text-text">Only 1 item queued</p>
+            <p className="text-[11px] text-text-secondary mt-0.5 max-w-[240px]">
+              Your top priority review is spotlighted in Daily Mission above.
+            </p>
+            <Link
+              to="/revision"
+              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-accent hover:text-accent-hover bg-accent/10 border border-accent/25 rounded-lg transition-colors"
+            >
+              <span>Open revision queue</span>
               <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
@@ -193,7 +210,7 @@ export default function RevisionQueuePreview({
                           {firstTopic}
                         </span>
                         <span className="text-muted shrink-0">·</span>
-                        <span className={`font-semibold truncate ${dueColor}`}>
+                        <span className={`font-semibold whitespace-nowrap shrink-0 ${dueColor}`}>
                           {dueText}
                         </span>
                       </div>

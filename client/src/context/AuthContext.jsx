@@ -22,23 +22,31 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      try {
-        const response = await authApi.getMe();
-        if (isMounted && response?.data?.user) {
-          setUser(response.data.user);
-        }
-      } catch (error) {
-        console.warn('Session verification failed:', error.message);
-        if (error?.status === 401 || error?.status === 403 || error?.response?.status === 401) {
-          authStorage.removeToken();
-          if (isMounted) {
-            setUser(null);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const response = await authApi.getMe();
+          if (isMounted && response?.data?.user) {
+            setUser(response.data.user);
+          }
+          break;
+        } catch (error) {
+          console.warn('Session verification failed:', error.message);
+          if (error?.status === 401 || error?.status === 403 || error?.response?.status === 401) {
+            authStorage.removeToken();
+            if (isMounted) {
+              setUser(null);
+            }
+            break;
+          }
+          // Transient network/startup failure: wait briefly and retry once before giving up
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 900));
+            if (!isMounted) break;
           }
         }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+      }
+      if (isMounted) {
+        setLoading(false);
       }
     }
 

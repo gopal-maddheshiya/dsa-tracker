@@ -5,6 +5,8 @@ const { generateToken } = require('../utils/token');
 
 // Basic email regex format check
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
+const getBodyObject = (req) =>
+  req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
 
 /**
  * @desc    Register a new user account
@@ -13,7 +15,7 @@ const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
  */
 const signup = async (req, res, next) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = getBodyObject(req);
 
     // 1. Input Validation
     if (!name || typeof name !== 'string' || !name.trim()) {
@@ -91,7 +93,7 @@ const signup = async (req, res, next) => {
  */
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = getBodyObject(req);
 
     // 1. Input Validation
     if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
@@ -143,7 +145,10 @@ const formatUserResponse = (user) => ({
   name: user.name,
   email: user.email,
   createdAt: user.createdAt,
-  targetRole: user.targetRole || 'Software Development Engineer',
+  targetRole:
+    user.targetRole !== undefined && user.targetRole !== null
+      ? user.targetRole
+      : 'Software Development Engineer',
   preferredLanguage: user.preferredLanguage || 'C++',
   bio: user.bio || '',
   leetcodeHandle: user.leetcodeHandle || '',
@@ -152,6 +157,7 @@ const formatUserResponse = (user) => ({
   dailyGoal: user.dailyGoal || 2,
   reviewPreset: user.reviewPreset || 'balanced',
   avatar: user.avatar || '',
+  hasPassword: Boolean(user.passwordHash),
 });
 
 /**
@@ -161,7 +167,7 @@ const formatUserResponse = (user) => ({
  */
 const getMe = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.userId);
+    const user = await User.findById(req.user.userId).select('+passwordHash');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -207,7 +213,7 @@ const updateProfile = async (req, res, next) => {
       githubHandle,
       dailyGoal,
       reviewPreset,
-    } = req.body;
+    } = getBodyObject(req);
 
     // 1. Update Name (if supplied)
     if (name !== undefined) {
@@ -221,23 +227,66 @@ const updateProfile = async (req, res, next) => {
     }
 
     // 2. Update Developer Profile Fields
-    if (targetRole !== undefined) user.targetRole = String(targetRole).trim();
-    if (preferredLanguage !== undefined) user.preferredLanguage = String(preferredLanguage).trim();
-    if (bio !== undefined) user.bio = String(bio).trim();
-    if (leetcodeHandle !== undefined) user.leetcodeHandle = String(leetcodeHandle).trim();
-    if (codeforcesHandle !== undefined) user.codeforcesHandle = String(codeforcesHandle).trim();
-    if (githubHandle !== undefined) user.githubHandle = String(githubHandle).trim();
-    if (dailyGoal !== undefined && Number(dailyGoal) >= 1 && Number(dailyGoal) <= 10) {
-      user.dailyGoal = Number(dailyGoal);
+    if (targetRole !== undefined) {
+      if (typeof targetRole !== 'string') {
+        return res.status(400).json({ success: false, message: 'Target role must be a string' });
+      }
+      user.targetRole = targetRole.trim();
     }
-    if (reviewPreset !== undefined && ['balanced', 'aggressive', 'relaxed'].includes(reviewPreset)) {
+    if (preferredLanguage !== undefined) {
+      if (typeof preferredLanguage !== 'string') {
+        return res.status(400).json({ success: false, message: 'Preferred language must be a string' });
+      }
+      user.preferredLanguage = preferredLanguage.trim();
+    }
+    if (bio !== undefined) {
+      if (typeof bio !== 'string') {
+        return res.status(400).json({ success: false, message: 'Bio must be a string' });
+      }
+      user.bio = bio.trim();
+    }
+    if (leetcodeHandle !== undefined) {
+      if (typeof leetcodeHandle !== 'string') {
+        return res.status(400).json({ success: false, message: 'LeetCode handle must be a string' });
+      }
+      user.leetcodeHandle = leetcodeHandle.trim();
+    }
+    if (codeforcesHandle !== undefined) {
+      if (typeof codeforcesHandle !== 'string') {
+        return res.status(400).json({ success: false, message: 'Codeforces handle must be a string' });
+      }
+      user.codeforcesHandle = codeforcesHandle.trim();
+    }
+    if (githubHandle !== undefined) {
+      if (typeof githubHandle !== 'string') {
+        return res.status(400).json({ success: false, message: 'GitHub handle must be a string' });
+      }
+      user.githubHandle = githubHandle.trim();
+    }
+    if (dailyGoal !== undefined) {
+      const parsedGoal = Number(dailyGoal);
+      if (!Number.isInteger(parsedGoal) || parsedGoal < 1 || parsedGoal > 10) {
+        return res.status(400).json({
+          success: false,
+          message: 'Daily goal must be a whole number between 1 and 10',
+        });
+      }
+      user.dailyGoal = parsedGoal;
+    }
+    if (reviewPreset !== undefined) {
+      if (typeof reviewPreset !== 'string' || !['balanced', 'aggressive', 'relaxed'].includes(reviewPreset)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Review preset must be balanced, aggressive, or relaxed',
+        });
+      }
       user.reviewPreset = reviewPreset;
     }
 
     // 3. Change Password (if supplied)
-    if (newPassword) {
+    if (newPassword !== undefined && newPassword !== '') {
       if (user.passwordHash) {
-        if (!currentPassword) {
+        if (!currentPassword || typeof currentPassword !== 'string') {
           return res.status(400).json({
             success: false,
             message: 'Current password is required to set a new password',
@@ -246,7 +295,7 @@ const updateProfile = async (req, res, next) => {
 
         const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
         if (!isMatch) {
-          return res.status(401).json({
+          return res.status(400).json({
             success: false,
             message: 'Current password is incorrect',
           });
@@ -284,29 +333,49 @@ const updateProfile = async (req, res, next) => {
  */
 const googleLogin = async (req, res, next) => {
   try {
-    const { credential, accessToken } = req.body;
-    if (!credential && !accessToken) {
+    const { credential, accessToken } = getBodyObject(req);
+    const hasAccessToken = typeof accessToken === 'string' && accessToken.trim().length > 0;
+    const hasCredential = typeof credential === 'string' && credential.trim().length > 0;
+
+    if (!hasCredential && !hasAccessToken) {
       return res.status(400).json({
         success: false,
-        message: 'Google credential or access token is required',
+        message: 'A valid Google credential or access token is required',
       });
     }
 
     let payload;
-    if (accessToken && typeof accessToken === 'string') {
-      const googleRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken.trim()}` },
-      });
+    if (hasAccessToken) {
+      const trimmedToken = accessToken.trim();
+      // Validate token audience and verified email via Google tokeninfo, and fetch profile via userinfo
+      const [tokenInfoRes, userInfoRes] = await Promise.all([
+        fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(trimmedToken)}`),
+        fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${trimmedToken}` },
+        }),
+      ]);
 
-      if (!googleRes.ok) {
+      if (!tokenInfoRes.ok || !userInfoRes.ok) {
         return res.status(401).json({
           success: false,
           message: 'Invalid or expired Google access token',
         });
       }
-      payload = await googleRes.json();
+
+      const [tokenInfo, userInfo] = await Promise.all([
+        tokenInfoRes.json(),
+        userInfoRes.json(),
+      ]);
+
+      payload = {
+        ...userInfo,
+        sub: tokenInfo.sub || userInfo.sub,
+        email: tokenInfo.email || userInfo.email,
+        email_verified: tokenInfo.email_verified ?? userInfo.email_verified,
+        aud: tokenInfo.aud || userInfo.aud,
+      };
     } else {
-      // Verify token with Google's tokeninfo API
+      // Verify ID token with Google's tokeninfo API
       const googleRes = await fetch(
         `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential.trim())}`
       );
@@ -320,30 +389,38 @@ const googleLogin = async (req, res, next) => {
       payload = await googleRes.json();
     }
 
-    const { email, sub: googleId, name, picture, aud } = payload;
+    const { email, sub: googleId, name, picture, aud, email_verified: emailVerified } = payload;
 
-    if (!email) {
+    if (!email || !googleId) {
       return res.status(400).json({
         success: false,
-        message: 'Google account does not provide an email address',
+        message: 'Google account does not provide a valid verified identity',
       });
     }
 
-    // Verify audience matches configured Google Client ID if present
-    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
-    if (expectedClientId && aud && aud !== expectedClientId) {
+    const isEmailVerified = emailVerified === true || emailVerified === 'true';
+    if (!isEmailVerified) {
       return res.status(401).json({
         success: false,
-        message: 'Google credential was issued for a different client ID',
+        message: 'Google account email address is not verified',
+      });
+    }
+
+    // Verify audience strictly matches configured Google Client ID when set
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
+    if (expectedClientId && aud !== expectedClientId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Google credential was not issued for this application',
       });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Find existing user by googleId or email
+    // Find existing user by googleId or verified email
     let user = await User.findOne({
       $or: [{ googleId }, { email: normalizedEmail }],
-    });
+    }).select('+passwordHash');
 
     if (user) {
       let needsSave = false;
@@ -359,12 +436,20 @@ const googleLogin = async (req, res, next) => {
         await user.save();
       }
     } else {
-      user = await User.create({
-        name: name?.trim() || 'Google User',
-        email: normalizedEmail,
-        googleId,
-        avatar: picture || '',
-      });
+      try {
+        user = await User.create({
+          name: typeof name === 'string' && name.trim() ? name.trim() : 'Google User',
+          email: normalizedEmail,
+          googleId,
+          avatar: typeof picture === 'string' ? picture : '',
+        });
+      } catch (createErr) {
+        if (createErr.code === 11000) {
+          user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+        } else {
+          throw createErr;
+        }
+      }
     }
 
     const token = generateToken(user._id);
@@ -389,7 +474,7 @@ const googleLogin = async (req, res, next) => {
  */
 const forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
+    const { email } = getBodyObject(req);
     if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
       return res.status(400).json({
         success: false,
@@ -417,8 +502,11 @@ const forgotPassword = async (req, res, next) => {
     user.resetPasswordExpires = Date.now() + 60 * 60 * 1000;
     await user.save();
 
-    const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
-    const resetUrl = `${clientUrl}/reset-password?token=${rawToken}`;
+    const primaryOrigin = (process.env.CLIENT_URL || 'http://localhost:5173')
+      .split(',')[0]
+      .trim()
+      .replace(/\/+$/, '') || 'http://localhost:5173';
+    const resetUrl = `${primaryOrigin}/reset-password?token=${rawToken}`;
 
     const isProd =
       process.env.NODE_ENV === 'production' &&
@@ -450,8 +538,9 @@ const forgotPassword = async (req, res, next) => {
  */
 const resetPassword = async (req, res, next) => {
   try {
-    const { token } = req.body;
-    const newPassword = req.body.newPassword || req.body.password;
+    const body = getBodyObject(req);
+    const { token } = body;
+    const newPassword = body.newPassword || body.password;
 
     if (!token || typeof token !== 'string') {
       return res.status(400).json({

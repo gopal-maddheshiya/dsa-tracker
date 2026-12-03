@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, FolderPlus, SearchX, RotateCw, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import problemsApi from '../api/problems.api';
+import { useNotifications } from '../context/NotificationContext';
 import ProblemStatsBar from '../components/problems/ProblemStatsBar';
 import ProblemFilters from '../components/problems/ProblemFilters';
 import ProblemTable from '../components/problems/ProblemTable';
@@ -20,6 +21,7 @@ import ProblemPagination from '../components/problems/ProblemPagination';
  */
 export default function ProblemsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { refreshNotifications } = useNotifications();
   const [problems, setProblems] = useState([]);
   const [scopeProblems, setScopeProblems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +34,7 @@ export default function ProblemsPage() {
   const [difficulty, setDifficulty] = useState(() => searchParams.get('difficulty') || '');
   const [topic, setTopic] = useState(() => searchParams.get('topic') || '');
   const [status, setStatus] = useState(() => searchParams.get('status') || '');
+  const [date, setDate] = useState(() => searchParams.get('date') || '');
 
   // Pagination state (chunks of 10 problems per page by default)
   const [currentPage, setCurrentPage] = useState(1);
@@ -45,19 +48,20 @@ export default function ProblemsPage() {
   const [viewingLogProblem, setViewingLogProblem] = useState(null);
   const [deletingProblem, setDeletingProblem] = useState(null);
 
-  // Sync state if URL search parameters update
-  useEffect(() => {
-    const qSearch = searchParams.get('search');
-    const qTopic = searchParams.get('topic');
-    const qDiff = searchParams.get('difficulty');
-    const qStatus = searchParams.get('status');
-    const qAction = searchParams.get('action');
+  const lastSyncedParamsRef = useRef(searchParams.toString());
 
-    if (qSearch !== null) setSearch(qSearch);
-    if (qTopic !== null) setTopic(qTopic);
-    if (qDiff !== null) setDifficulty(qDiff);
-    if (qStatus !== null) setStatus(qStatus);
-    if (qAction === 'add') setIsCreateOpen(true);
+  // Sync state if URL search parameters update externally (navigation / back-forward)
+  useEffect(() => {
+    const currentStr = searchParams.toString();
+    if (currentStr === lastSyncedParamsRef.current) return;
+    lastSyncedParamsRef.current = currentStr;
+
+    setSearch(searchParams.get('search') || '');
+    setTopic(searchParams.get('topic') || '');
+    setDifficulty(searchParams.get('difficulty') || '');
+    setStatus(searchParams.get('status') || '');
+    setDate(searchParams.get('date') || '');
+    if (searchParams.get('action') === 'add') setIsCreateOpen(true);
   }, [searchParams]);
 
   // Synchronize browser URL query parameters when active filters change
@@ -67,13 +71,15 @@ export default function ProblemsPage() {
     if (difficulty) params.set('difficulty', difficulty);
     if (topic) params.set('topic', topic);
     if (status) params.set('status', status);
+    if (date) params.set('date', date);
 
     const currentStr = searchParams.toString();
     const newStr = params.toString();
     if (currentStr !== newStr) {
+      lastSyncedParamsRef.current = newStr;
       setSearchParams(params, { replace: true });
     }
-  }, [search, difficulty, topic, status, searchParams, setSearchParams]);
+  }, [search, difficulty, topic, status, date, searchParams, setSearchParams]);
 
   // Auto-dismiss transient action feedback banner
   useEffect(() => {
@@ -99,6 +105,10 @@ export default function ProblemsPage() {
       if (search.trim()) baseQueryParams.search = search.trim();
       if (difficulty) baseQueryParams.difficulty = difficulty;
       if (topic) baseQueryParams.topic = topic;
+      if (date) {
+        baseQueryParams.date = date;
+        baseQueryParams.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      }
 
       let filteredFetched = [];
       let scopeFetched = [];
@@ -142,7 +152,7 @@ export default function ProblemsPage() {
         setIsRefreshing(false);
       }
     }
-  }, [search, difficulty, topic, status]);
+  }, [search, difficulty, topic, status, date]);
 
   useEffect(() => {
     let cancelled = false;
@@ -212,7 +222,7 @@ export default function ProblemsPage() {
   // Reset pagination to first page when filtering or sorting changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, difficulty, topic, status, sortConfig]);
+  }, [search, difficulty, topic, status, date, sortConfig]);
 
   // Total pages and safely clamped active page
   const totalPages = Math.max(1, Math.ceil(displayedProblems.length / pageSize));
@@ -266,14 +276,16 @@ export default function ProblemsPage() {
       ].join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `dsa-problems-${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     setActionToast({
       message: `Exported ${displayedProblems.length} ${displayedProblems.length === 1 ? 'problem' : 'problems'} to CSV.`,
     });
@@ -285,12 +297,14 @@ export default function ProblemsPage() {
     setDifficulty('');
     setTopic('');
     setStatus('');
+    setDate('');
   };
 
   // CRUD Handlers
   const handleCreateSubmit = async (formData) => {
     await problemsApi.createProblem(formData);
     await loadProblems();
+    refreshNotifications();
     setActionToast({ message: 'Problem added to your repository.' });
   };
 
@@ -298,6 +312,7 @@ export default function ProblemsPage() {
     if (!editingProblem) return;
     await problemsApi.updateProblem(editingProblem.id, formData);
     await loadProblems();
+    refreshNotifications();
     setActionToast({ message: 'Problem details updated.' });
   };
 
@@ -311,6 +326,7 @@ export default function ProblemsPage() {
       await problemsApi.createAttempt(attemptingProblem.id, attemptData);
     }
     await loadProblems();
+    refreshNotifications();
     setActionToast({ message: isEdit ? 'Practice log updated.' : 'Practice attempt logged.' });
   };
 
@@ -319,11 +335,12 @@ export default function ProblemsPage() {
     const deletedTitle = deletingProblem.title;
     await problemsApi.deleteProblem(deletingProblem.id);
     await loadProblems();
+    refreshNotifications();
     setActionToast({ message: `Deleted "${deletedTitle}".` });
   };
 
   const hasAnyFilterActive = Boolean(
-    search.trim() || difficulty || topic || status
+    search.trim() || difficulty || topic || status || date
   );
 
   return (
@@ -410,6 +427,8 @@ export default function ProblemsPage() {
         onTopicChange={setTopic}
         status={status}
         onStatusChange={setStatus}
+        date={date}
+        onDateChange={setDate}
         availableTopics={availableTopics}
         totalCount={scopeProblems.length}
         filteredCount={displayedProblems.length}

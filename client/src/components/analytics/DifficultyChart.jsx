@@ -85,11 +85,12 @@ export default function DifficultyChart({
     },
   ];
 
-  // SVG Ring Geometry Calculation (Zero Overlap)
+  // SVG Ring Geometry Calculation (Zero Overlap, preserves tiny non-zero tiers)
   const R = 58;
   const C = 2 * Math.PI * R;
   const nonZeroTiers = rows.filter((r) => r.count > 0);
-  const gap = nonZeroTiers.length > 1 ? 4.5 : 0;
+  const gap = nonZeroTiers.length > 1 ? 3.5 : 0;
+  const minArc = nonZeroTiers.length > 1 ? 4 : C;
 
   let cumulativeOffset = 0;
   const segments = rows.map((row) => {
@@ -97,7 +98,10 @@ export default function DifficultyChart({
       return { ...row, visibleLen: 0, dashOffset: 0, C };
     }
     const rawLen = (row.count / effectiveTotal) * C;
-    const visibleLen = Math.max(0, rawLen - gap);
+    const visibleLen =
+      nonZeroTiers.length === 1
+        ? C
+        : Math.max(minArc, rawLen - gap);
     const dashOffset = -cumulativeOffset;
     cumulativeOffset += rawLen;
     return {
@@ -191,12 +195,16 @@ export default function DifficultyChart({
                     cx="80"
                     cy="80"
                     r={R}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${seg.label}: ${seg.count} problems (${seg.pct}%), click to filter`}
                     stroke={isHovered ? seg.hoverColor : seg.color}
                     strokeWidth={isHovered ? 16 : 13}
                     strokeDasharray={`${seg.visibleLen} ${seg.C - seg.visibleLen}`}
                     strokeDashoffset={seg.dashOffset}
-                    strokeLinecap="round"
+                    strokeLinecap="butt"
                     fill="transparent"
+                    className="focus:outline-none"
                     style={{
                       transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                       filter: isHovered ? `drop-shadow(0 0 8px ${seg.glowColor})` : 'none',
@@ -205,14 +213,22 @@ export default function DifficultyChart({
                     opacity={isMuted ? 0.35 : 1}
                     onMouseEnter={() => setHoveredTier(seg.key)}
                     onMouseLeave={() => setHoveredTier(null)}
+                    onFocus={() => setHoveredTier(seg.key)}
+                    onBlur={() => setHoveredTier(null)}
                     onClick={() => navigate(`/problems?difficulty=${seg.key}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`/problems?difficulty=${seg.key}`);
+                      }
+                    }}
                   />
                 );
               })}
             </svg>
 
             {/* Center HUD */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-1.5 sm:px-2">
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-2">
               <span
                 className={`text-xl sm:text-2xl xl:text-3xl font-bold font-mono tracking-tight transition-colors duration-200 leading-none tabular-nums ${
                   activeRow ? activeRow.textClass : 'text-text'
@@ -220,8 +236,8 @@ export default function DifficultyChart({
               >
                 {activeRow ? activeRow.count : effectiveTotal}
               </span>
-              <span className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-muted mt-0.5 sm:mt-1 font-medium truncate max-w-[78px] sm:max-w-[96px]">
-                {activeRow ? `${activeRow.label} (${activeRow.pct}%)` : 'Problems'}
+              <span className="text-[8.5px] sm:text-[10px] font-mono uppercase tracking-wider text-muted mt-0.5 sm:mt-1 font-medium truncate max-w-[66px] sm:max-w-[96px]">
+                {activeRow ? `${activeRow.label} ${activeRow.pct}%` : 'Problems'}
               </span>
             </div>
           </div>

@@ -39,7 +39,7 @@ const generateToken = (userId, expiresIn = '7d') => {
  */
 const verifyToken = (token) => {
   const secret = getJwtSecret();
-  return jwt.verify(token, secret);
+  return jwt.verify(token, secret, { algorithms: ['HS256'] });
 };
 
 module.exports = {

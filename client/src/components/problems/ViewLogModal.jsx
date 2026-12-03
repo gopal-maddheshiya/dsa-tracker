@@ -23,6 +23,7 @@ import {
   formatRelativeDate,
 } from './ProblemBadges';
 import problemsApi from '../../api/problems.api';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 /**
  * ViewLogModal
@@ -40,9 +41,11 @@ export default function ViewLogModal({
   const [selectedAttemptIndex, setSelectedAttemptIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const triggerRef = useRef(null);
+  const dialogRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const wheelRemainderRef = useRef(0);
+
+  useFocusTrap(dialogRef, isOpen);
 
   const handleModalWheel = (e) => {
     const container = scrollContainerRef.current;
@@ -62,16 +65,6 @@ export default function ViewLogModal({
     }
   };
 
-  // Restore focus
-  useEffect(() => {
-    if (isOpen) {
-      triggerRef.current = document.activeElement;
-    } else if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
-      triggerRef.current.focus();
-      triggerRef.current = null;
-    }
-  }, [isOpen]);
-
   // Lock body scroll
   useEffect(() => {
     if (isOpen) {
@@ -85,6 +78,7 @@ export default function ViewLogModal({
 
   // Load all attempts for this problem when modal opens
   useEffect(() => {
+    let cancelled = false;
     if (isOpen && problem?.id) {
       setLoading(true);
       setError(null);
@@ -93,6 +87,7 @@ export default function ViewLogModal({
       problemsApi
         .getAttempts(problem.id)
         .then((res) => {
+          if (cancelled) return;
           if (res?.data?.attempts) {
             setAttempts(res.data.attempts);
           } else {
@@ -100,13 +95,17 @@ export default function ViewLogModal({
           }
         })
         .catch((err) => {
+          if (cancelled) return;
           console.error('Failed to load attempts:', err);
           setError('Unable to load attempt history.');
         })
         .finally(() => {
-          setLoading(false);
+          if (!cancelled) setLoading(false);
         });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, problem?.id]);
 
   // Escape key handler
@@ -146,14 +145,16 @@ export default function ViewLogModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-[2px] animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-[2px] animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
       data-lenis-prevent
     >
       <div
-        className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl sm:rounded-2xl shadow-elevated overflow-hidden"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-4xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col bg-surface border border-line rounded-xl sm:rounded-2xl shadow-elevated overflow-hidden focus:outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby="view-log-modal-title"
@@ -435,7 +436,7 @@ export default function ViewLogModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-t border-line bg-surface shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 sm:py-3.5 border-t border-line bg-surface shrink-0">
           <div className="flex items-center gap-2">
             {onLogNewAttempt && (
               <button

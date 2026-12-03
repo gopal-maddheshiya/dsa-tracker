@@ -232,6 +232,8 @@ async function runAnalyticsTests() {
     assert.strictEqual(sumB.totalProblems, 1);
     assert.strictEqual(sumB.totalAttempted, 2);
     assert.strictEqual(sumB.totalSolved, 1);
+    assert.strictEqual(sumA.solvedProblemsCount, 2, 'User A has 2 distinct solved problems (P1, P3)');
+    assert.strictEqual(sumB.solvedProblemsCount, 1, 'User B has 1 distinct solved problem');
     assert.deepStrictEqual(sumB.difficultyBreakdown, [
       { difficulty: 'easy', count: 1 },
       { difficulty: 'medium', count: 0 },
@@ -400,6 +402,47 @@ async function runAnalyticsTests() {
     const advDataB = (await advResB.json()).data;
     assert.ok(advDataB.timeStats, 'User B should have isolated time stats');
     console.log('✓ 36. Advanced analytics (scopes, time stats, rhythm, and topic mastery) verified');
+
+    // 37. Distinct solvedProblemsCount cap, attemptTrend + tz, aggressive reviewPreset & empty user nulls
+    const trendTzRes = await authFetch(
+      `${baseUrl}/api/analytics/trend?tz=${encodeURIComponent('Asia/Kolkata')}`,
+      {},
+      tokenA
+    );
+    assert.strictEqual(trendTzRes.status, 200);
+    const trendTzBody = (await trendTzRes.json()).data;
+    assert.ok(Array.isArray(trendTzBody.attemptTrend), 'Trend response must include attemptTrend');
+
+    await Attempt.create({
+      problemId: p1B._id,
+      userId: userB._id,
+      status: 'solved',
+      timeTakenMinutes: 8,
+      attemptedAt: new Date('2026-10-03T10:00:00.000Z'),
+    });
+    const sumBAfterExtraSolve = (await (await authFetch(`${baseUrl}/api/analytics/summary`, {}, tokenB)).json()).data;
+    assert.strictEqual(sumBAfterExtraSolve.totalSolved, 2, 'Repeat solved attempt increments totalSolved');
+    assert.strictEqual(sumBAfterExtraSolve.solvedProblemsCount, 1, 'Distinct solvedProblemsCount remains <= totalProblems');
+
+    await User.findByIdAndUpdate(userA._id, { reviewPreset: 'aggressive' });
+    const aggQueueRes = await authFetch(
+      `${baseUrl}/api/analytics/revision-queue?now=${encodeURIComponent(testNow)}`,
+      {},
+      tokenA
+    );
+    const aggQueue = (await aggQueueRes.json()).data.queue;
+    assert.strictEqual(aggQueue[0].intervalDays, 1, 'Aggressive reviewPreset must apply 1-day interval to struggled');
+
+    const userC = await User.create({
+      name: 'Empty User',
+      email: 'emptyuser@example.com',
+      passwordHash: 'hashed_pw_c',
+    });
+    const tokenC = generateToken(userC._id);
+    const emptyAdv = (await (await authFetch(`${baseUrl}/api/analytics/advanced?scope=all`, {}, tokenC)).json()).data;
+    assert.strictEqual(emptyAdv.timeStats.fastestSolveMinutes, null, 'Empty user fastestSolveMinutes must be null');
+    assert.strictEqual(emptyAdv.rhythmMetrics.peakProductivityDay, null, 'Empty user peakProductivityDay must be null');
+    console.log('✓ 37. Distinct solvedProblemsCount, attemptTrend, aggressive reviewPreset intervals, and zero-data nulls verified');
 
     console.log('--- All 36 Phase 7 Analytics Engine Tests Passed Successfully ---');
   } finally {

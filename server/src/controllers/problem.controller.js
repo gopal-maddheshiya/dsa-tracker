@@ -6,6 +6,20 @@ const { extractProblemMetadata } = require('../services/metadataService');
 const VALID_PLATFORMS = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];
 const VALID_DIFFICULTIES = ['easy', 'medium', 'hard'];
 const URL_REGEX = /^https?:\/\/.+/i;
+const getBodyObject = (req) =>
+  req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+
+function resolveTimeZone(rawTz) {
+  if (rawTz && typeof rawTz === 'string') {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: rawTz.trim() });
+      return rawTz.trim();
+    } catch {
+      // Fallback safely to UTC
+    }
+  }
+  return 'UTC';
+}
 
 // Helper to escape regex special characters
 function escapeRegex(text) {
@@ -19,11 +33,44 @@ function escapeRegex(text) {
  */
 const getProblems = async (req, res, next) => {
   try {
-    const { topic, difficulty, status, search } = req.query;
+    const { topic, difficulty, status, search, date, tz } = req.query;
     const userId = new mongoose.Types.ObjectId(req.user.userId);
 
     // Initial match stage for Problem fields
     const matchStage = { userId };
+
+    if (date && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+      const targetDate = date.trim();
+      const resolvedTz = resolveTimeZone(tz);
+      const dayMidnightUtc = new Date(`${targetDate}T00:00:00.000Z`);
+      if (!isNaN(dayMidnightUtc.getTime())) {
+        const windowStart = new Date(dayMidnightUtc.getTime() - 26 * 3600 * 1000);
+        const windowEnd = new Date(dayMidnightUtc.getTime() + 50 * 3600 * 1000);
+        const candidateAttempts = await Attempt.find({
+          userId,
+          attemptedAt: { $gte: windowStart, $lte: windowEnd },
+        })
+          .select('problemId attemptedAt')
+          .lean();
+
+        const dayFormatter = new Intl.DateTimeFormat('en-CA', {
+          timeZone: resolvedTz,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        });
+
+        const matchedIds = Array.from(
+          new Set(
+            candidateAttempts
+              .filter((a) => dayFormatter.format(new Date(a.attemptedAt)) === targetDate)
+              .map((a) => String(a.problemId))
+          )
+        ).map((pid) => new mongoose.Types.ObjectId(pid));
+
+        matchStage._id = { $in: matchedIds };
+      }
+    }
 
     if (difficulty && typeof difficulty === 'string') {
       matchStage.difficulty = difficulty.toLowerCase().trim();
@@ -123,7 +170,7 @@ const getProblems = async (req, res, next) => {
  */
 const createProblem = async (req, res, next) => {
   try {
-    const { title, platform, link, topics, difficulty } = req.body;
+    const { title, platform, link, topics, difficulty } = getBodyObject(req);
 
     // 1. Validation
     if (!title || typeof title !== 'string' || !title.trim()) {
@@ -315,7 +362,7 @@ const updateProblem = async (req, res, next) => {
       });
     }
 
-    const { title, platform, link, topics, difficulty } = req.body;
+    const { title, platform, link, topics, difficulty } = getBodyObject(req);
 
     if (title !== undefined) {
       if (typeof title !== 'string' || !title.trim()) {
@@ -439,11 +486,9 @@ const deleteProblem = async (req, res, next) => {
       });
     }
 
-    // 1. Delete Problem
-    await Problem.deleteOne({ _id: id });
-
-    // 2. Cascade delete all associated attempts to prevent orphans
-    await Attempt.deleteMany({ problemId: id });
+    // Cascade delete associated attempts within user scope
+    await Attempt.deleteMany({ problemId: id, userId: req.user.userId });
+    await Problem.deleteOne({ _id: id, userId: req.user.userId });
 
     return res.status(200).json({
       success: true,
@@ -461,7 +506,7 @@ const deleteProblem = async (req, res, next) => {
  */
 const fetchProblemMetadata = async (req, res, next) => {
   try {
-    const { url } = req.body;
+    const { url } = getBodyObject(req);
     if (!url || typeof url !== 'string' || !URL_REGEX.test(url.trim())) {
       return res.status(400).json({
         success: false,

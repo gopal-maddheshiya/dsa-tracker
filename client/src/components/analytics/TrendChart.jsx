@@ -190,9 +190,8 @@ export default function TrendChart({
             >
               <AreaChart
                 data={filteredData}
-                margin={{ top: 14, right: 8, left: -16, bottom: 0 }}
-                tabIndex={-1}
-                accessibilityLayer={false}
+                margin={{ top: 14, right: 10, left: -4, bottom: 0 }}
+                accessibilityLayer={true}
                 style={{
                   outline: 'none',
                   userSelect: 'none',
@@ -229,7 +228,7 @@ export default function TrendChart({
                   interval="preserveStartEnd"
                 />
                 <YAxis
-                  width={36}
+                  width={38}
                   allowDecimals={false}
                   tick={{ fill: 'var(--text-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                   tickLine={false}
