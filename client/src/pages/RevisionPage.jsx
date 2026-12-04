@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { RotateCw, BookOpen, CheckCircle2, AlertCircle, ArrowRight, Search, X, Tag, Filter, Clock } from 'lucide-react';
+import { RotateCw, BookOpen, CheckCircle2, AlertCircle, ArrowRight, Search, X, Tag, Filter, Clock, Timer } from 'lucide-react';
 import { getRevisionQueue, getSummary, getHeatmap } from '../api/analytics.api.js';
 import problemsApi from '../api/problems.api.js';
 import { useNotifications } from '../context/NotificationContext';
 import RevisionSummary from '../components/revision/RevisionSummary.jsx';
 import RevisionCard from '../components/revision/RevisionCard.jsx';
+import FocusTimerBar from '../components/revision/FocusTimerBar.jsx';
 import AlgorithmExplainer from '../components/revision/AlgorithmExplainer.jsx';
+import ScrollFadeRow from '../components/common/ScrollFadeRow.jsx';
 import AttemptFormModal from '../components/problems/AttemptFormModal.jsx';
 import ViewLogModal from '../components/problems/ViewLogModal.jsx';
 import { animateStaggerReveal } from '../lib/motion.js';
@@ -105,10 +107,41 @@ export default function RevisionPage() {
   }, [loading, queue.length]);
   const [attemptingProblem, setAttemptingProblem] = useState(null);
   const [editingAttemptData, setEditingAttemptData] = useState(null);
+  const [timerDefaultMinutes, setTimerDefaultMinutes] = useState(null);
   const [viewingLogProblem, setViewingLogProblem] = useState(null);
   const [filterTopic, setFilterTopic] = useState('');
   const [filterUrgency, setFilterUrgency] = useState('all'); // 'all' | 'due' | 'overdue' | 'hard'
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Focus Session Timer State ("Drill Mode")
+  const [focusProblem, setFocusProblem] = useState(null);
+  const [focusElapsedSec, setFocusElapsedSec] = useState(0);
+  const [focusRunning, setFocusRunning] = useState(false);
+
+  useEffect(() => {
+    if (!focusProblem || !focusRunning) return undefined;
+    const id = setInterval(() => {
+      setFocusElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [focusProblem, focusRunning]);
+
+  const handleStartFocus = (problem) => {
+    if (!problem) return;
+    setFocusProblem(problem);
+    setFocusElapsedSec(0);
+    setFocusRunning(true);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleFinishFocus = (problem, minutes) => {
+    setFocusRunning(false);
+    setEditingAttemptData(null);
+    setTimerDefaultMinutes(minutes);
+    setAttemptingProblem(problem);
+  };
 
   // Precompute topic counts and canonical queue ranks in single O(N) passes
   const topicCountsMap = useMemo(() => {
@@ -194,6 +227,12 @@ export default function RevisionPage() {
     refreshNotifications();
     setAttemptingProblem(null);
     setEditingAttemptData(null);
+    setTimerDefaultMinutes(null);
+    if (focusProblem && attemptData) {
+      setFocusProblem(null);
+      setFocusElapsedSec(0);
+      setFocusRunning(false);
+    }
   };
 
   const isBrandNewUser =
@@ -256,6 +295,23 @@ export default function RevisionPage() {
       {/* Transparent Algorithm Disclosure Panel */}
       <AlgorithmExplainer />
 
+      {/* Active Focus Session Stopwatch */}
+      {focusProblem && (
+        <FocusTimerBar
+          problem={focusProblem}
+          elapsedSeconds={focusElapsedSec}
+          isRunning={focusRunning}
+          onTogglePause={() => setFocusRunning((r) => !r)}
+          onReset={() => setFocusElapsedSec(0)}
+          onFinish={handleFinishFocus}
+          onCancel={() => {
+            setFocusProblem(null);
+            setFocusElapsedSec(0);
+            setFocusRunning(false);
+          }}
+        />
+      )}
+
       {/* Primary Queue Section */}
       <div className="space-y-3 sm:space-y-4">
         {/* Sleek Queue Section Sub-Header */}
@@ -263,11 +319,24 @@ export default function RevisionPage() {
           <h2 className="text-sm sm:text-base font-semibold tracking-tight text-text">
             Prioritized Queue
           </h2>
-          <span className="text-[11px] font-mono text-muted flex items-center gap-1.5 shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-            <span className="hidden sm:inline">Leitner Score Descending</span>
-            <span className="sm:hidden">Score Desc</span>
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {!loading && queue.length > 0 && !focusProblem && (
+              <button
+                type="button"
+                onClick={() => handleStartFocus(filteredQueue[0] || queue[0])}
+                className="h-7 px-2.5 rounded-lg bg-accent/15 hover:bg-accent/25 border border-accent/30 text-[11px] font-mono font-semibold text-accent inline-flex items-center gap-1 transition-colors cursor-pointer"
+                title="Start Focus Timer on top priority problem"
+              >
+                <Timer className="w-3 h-3" />
+                <span>Start Drill</span>
+              </button>
+            )}
+            <span className="text-[11px] font-mono text-muted flex items-center gap-1.5 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+              <span className="hidden sm:inline">Leitner Score Descending</span>
+              <span className="sm:hidden">Score Desc</span>
+            </span>
+          </div>
         </div>
 
         {/* Filter & Search Control Panel */}
@@ -275,8 +344,9 @@ export default function RevisionPage() {
           <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl specular-card space-y-2 sm:space-y-2.5 min-w-0 max-w-full overflow-hidden">
             {/* Row 1: Urgency Status Tabs + Search Input */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-2.5">
-              {/* Urgency Tabs (Single-line horizontally scrollable on narrow phones) */}
-              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain min-w-0 pb-0.5 md:pb-0">
+              {/* Urgency Tabs (Single-line horizontally scrollable with edge fade cues) */}
+              <ScrollFadeRow className="min-w-0">
+                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain min-w-0 pb-0.5 md:pb-0">
                 <button
                   type="button"
                   onClick={() => setFilterUrgency('all')}
@@ -334,7 +404,8 @@ export default function RevisionPage() {
                     {urgencyCounts.hard}
                   </span>
                 </button>
-              </div>
+                </div>
+              </ScrollFadeRow>
 
               {/* Problem Name & Topic Search Input */}
               <div className="relative flex-1 sm:min-w-[200px] md:max-w-xs">
@@ -362,7 +433,8 @@ export default function RevisionPage() {
 
             {/* Row 2: Dedicated Topic Filter Chips (Cleanly isolated so heights never clash) */}
             {availableTopics.length > 0 && (
-              <div className="pt-2 border-t border-line/60 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              <ScrollFadeRow>
+                <div className="pt-2 border-t border-line/60 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                 <span className="text-[10px] font-mono uppercase text-muted tracking-wider shrink-0 mr-1 flex items-center gap-1">
                   <Tag className="w-3 h-3 text-muted" /> Topics:
                 </span>
@@ -396,7 +468,8 @@ export default function RevisionPage() {
                     </button>
                   );
                 })}
-              </div>
+                </div>
+              </ScrollFadeRow>
             )}
 
             {/* Row 3: Active Filters Summary & Reset */}
@@ -562,8 +635,11 @@ export default function RevisionPage() {
                   <RevisionCard
                     item={item}
                     index={queueRankMap.get(item.id) ?? index}
+                    activeFocusId={focusProblem?.id || ''}
+                    onStartFocus={handleStartFocus}
                     onQuickLog={(p) => {
                       setEditingAttemptData(null);
+                      setTimerDefaultMinutes(null);
                       setAttemptingProblem(p);
                     }}
                     onViewLogs={(p) => setViewingLogProblem(p)}
@@ -602,10 +678,12 @@ export default function RevisionPage() {
           onClose={() => {
             setAttemptingProblem(null);
             setEditingAttemptData(null);
+            setTimerDefaultMinutes(null);
           }}
           onSubmit={handleQuickLogSubmit}
           problemTitle={attemptingProblem.title}
           initialData={editingAttemptData}
+          defaultMinutes={timerDefaultMinutes}
         />
       )}
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, X, ChevronDown, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import ScrollFadeRow from '../common/ScrollFadeRow';
 
 /**
  * ProblemFilters
@@ -292,38 +293,42 @@ export default function ProblemFilters({
         )}
       </div>
 
-      {/* 2. Quick Status Segmented Tabs (Single-line horizontally scrollable on mobile) */}
-      <div
-        role="group"
-        aria-label="Status filters"
-        className="pt-2 sm:pt-2.5 border-t border-line/50 flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none overscroll-x-contain min-w-0 pb-0.5 sm:pb-0"
-      >
-        {statusTabs.map((tab) => {
-          const isSelected = tab.active;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onStatusChange(isSelected && tab.value !== '' ? '' : tab.value)}
-              className={`whitespace-nowrap shrink-0 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1.5 shadow-xs cursor-pointer ${
-                isSelected
-                  ? tab.activeColor || 'bg-accent text-white font-semibold'
-                  : 'bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover border border-line'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`text-[10px] sm:text-[11px] px-1 sm:px-1.5 py-0.5 rounded font-semibold tabular-nums leading-none ${
-                  isSelected
-                    ? 'bg-black/20 text-white'
-                    : 'bg-surface text-text-secondary border border-line/70'
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
+      {/* 2. Quick Status Segmented Tabs (Single-line horizontally scrollable on mobile with edge fade cue) */}
+      <div className="pt-2 sm:pt-2.5 border-t border-line/50">
+        <ScrollFadeRow>
+          <div
+            role="group"
+            aria-label="Status filters"
+            className="flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none overscroll-x-contain min-w-0 pb-0.5 sm:pb-0"
+          >
+            {statusTabs.map((tab) => {
+              const isSelected = tab.active;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onStatusChange(isSelected && tab.value !== '' ? '' : tab.value)}
+                  className={`whitespace-nowrap shrink-0 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1.5 shadow-xs cursor-pointer ${
+                    isSelected
+                      ? tab.activeColor || 'bg-accent text-white font-semibold'
+                      : 'bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover border border-line'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`text-[10px] sm:text-[11px] px-1 sm:px-1.5 py-0.5 rounded font-semibold tabular-nums leading-none ${
+                      isSelected
+                        ? 'bg-black/20 text-white'
+                        : 'bg-surface text-text-secondary border border-line/70'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </ScrollFadeRow>
       </div>
 
       {/* 3. Active Filters Tags HUD (Only shown when any filter is active) */}

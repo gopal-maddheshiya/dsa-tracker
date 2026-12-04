@@ -164,8 +164,9 @@ assert(
     dashboardContent.includes('<TelemetryMatrix') &&
     dashboardContent.includes('<ProblemFormModal') &&
     dashboardContent.includes('<AttemptFormModal') &&
+    dashboardContent.includes('<ShareProgressModal') &&
     dashboardContent.includes('getAdvanced'),
-  'DashboardPage must integrate DailyFocusCard, TelemetryMatrix, getAdvanced telemetry, and inline modals'
+  'DashboardPage must integrate DailyFocusCard, TelemetryMatrix, getAdvanced telemetry, ShareProgressModal, and inline modals'
 );
 console.log('✓ DashboardPage Option A integration and telemetry wiring verified');
 

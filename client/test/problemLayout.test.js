@@ -61,6 +61,10 @@ async function testProblemLayoutAndComponents() {
     filtersContent.includes('flex-nowrap') && filtersContent.includes('overflow-x-auto scrollbar-none'),
     'Filter status tabs must stay on a single horizontally scrollable line on narrow screens'
   );
+  assert.ok(
+    filtersContent.includes('<ScrollFadeRow'),
+    'ProblemFilters must wrap scrollable tabs in ScrollFadeRow'
+  );
   assert.ok(filtersContent.includes('statusTabs'), 'ProblemFilters must calculate live status tab counts');
   assert.ok(filtersContent.includes('Clear all'), 'ProblemFilters must include clear all action');
   assert.ok(filtersContent.includes('Export filtered problems to CSV'), 'ProblemFilters must include CSV export option');
@@ -128,6 +132,7 @@ async function testProblemLayoutAndComponents() {
   assert.ok(deleteModalContent.includes('confirmLabel'), 'DeleteConfirmModal must support custom confirmation labels');
   assert.ok(filtersContent.includes('mobileFiltersOpen'), 'ProblemFilters must provide collapsible mobile filter drawer');
   assert.ok(starterModalContent.includes('Curated Starter Sheets') && pageContent.includes('<StarterSheetModal'), 'ProblemsPage must integrate StarterSheetModal');
+  assert.ok(attemptModalContent.includes('defaultMinutes = null'), 'AttemptFormModal must support defaultMinutes prefill');
 
   const checkedFiles = [
     ['ProblemStatsBar.jsx', statsContent],

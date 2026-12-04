@@ -27,6 +27,7 @@ export default function AttemptFormModal({
   onSubmit,
   problemTitle = 'Problem',
   initialData = null,
+  defaultMinutes = null,
 }) {
   const formatLocalDateInput = (dateObj) => {
     if (!dateObj || Number.isNaN(dateObj.getTime())) return '';
@@ -61,7 +62,8 @@ export default function AttemptFormModal({
       status: 'solved',
       approach: 'optimal',
       code: '',
-      timeTakenMinutes: '',
+      timeTakenMinutes:
+        defaultMinutes !== null && defaultMinutes !== undefined ? String(defaultMinutes) : '',
       attemptDate: getTodayDateString(),
       notes: '',
     };
@@ -117,7 +119,7 @@ export default function AttemptFormModal({
       setError(null);
       return animateDialogEntrance(dialogRef.current);
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, defaultMinutes]);
 
   // Lock body scroll when modal is open and restore on close/unmount
   useEffect(() => {

@@ -26,6 +26,12 @@ assert(
   'Urgency tabs must render in a single horizontally scrollable row'
 );
 assert(
+  revisionContent.includes('<ScrollFadeRow') &&
+    revisionContent.includes('<FocusTimerBar') &&
+    cardContent.includes('onStartFocus'),
+  'RevisionPage must wrap scroll rows in ScrollFadeRow and wire FocusTimerBar Drill Mode'
+);
+assert(
   summaryContent.includes('block sm:hidden p-3 rounded-2xl specular-card animate-pulse') &&
     summaryContent.includes('hidden sm:grid sm:grid-cols-3 gap-4 animate-pulse'),
   'RevisionSummary must match mobile 3-column strip skeleton and desktop 3-card skeleton'

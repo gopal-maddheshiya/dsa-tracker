@@ -6,6 +6,7 @@ import {
   RotateCw,
   CheckCircle2,
   Sparkles,
+  Share2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -29,6 +30,7 @@ import HeatmapGrid, { computeCurrentStreak } from '../components/analytics/Heatm
 import RevisionQueuePreview from '../components/analytics/RevisionQueuePreview.jsx';
 import ProblemFormModal from '../components/problems/ProblemFormModal.jsx';
 import AttemptFormModal from '../components/problems/AttemptFormModal.jsx';
+import ShareProgressModal from '../components/common/ShareProgressModal.jsx';
 import { animateStaggerReveal } from '../lib/motion.js';
 
 /**
@@ -50,6 +52,7 @@ export default function DashboardPage() {
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isAddProblemOpen, setIsAddProblemOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [quickLogItem, setQuickLogItem] = useState(null);
   const [actionToast, setActionToast] = useState(null);
 
@@ -328,6 +331,17 @@ export default function DashboardPage() {
 
           <button
             type="button"
+            onClick={() => setIsShareOpen(true)}
+            disabled={summaryState.loading}
+            className="w-10 h-10 sm:w-9 sm:h-9 p-0 inline-flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-hover border border-line text-text-secondary hover:text-text transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle disabled:opacity-55 shrink-0 cursor-pointer"
+            title="Share progress card PNG"
+            aria-label="Share progress card PNG"
+          >
+            <Share2 className="w-4 h-4 text-accent" />
+          </button>
+
+          <button
+            type="button"
             onClick={loadDashboard}
             disabled={isRefreshing}
             className="w-10 h-10 sm:w-9 sm:h-9 p-0 inline-flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-hover border border-line text-text-secondary hover:text-text transition-all duration-200 active:scale-[0.98] btn-spring shadow-subtle disabled:opacity-55 shrink-0 cursor-pointer"
@@ -491,6 +505,29 @@ export default function DashboardPage() {
         onClose={() => setQuickLogItem(null)}
         onSubmit={handleQuickLogSubmit}
         problemTitle={quickLogItem?.title || 'Problem'}
+      />
+
+      {/* Shareable Progress Card PNG Modal */}
+      <ShareProgressModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        cardStats={{
+          name: user?.name || 'Developer',
+          targetRole: user?.targetRole || '',
+          preferredLanguage: user?.preferredLanguage || '',
+          handles: [
+            user?.leetcodeHandle ? { name: 'LeetCode', handle: user.leetcodeHandle } : null,
+            user?.codeforcesHandle ? { name: 'Codeforces', handle: user.codeforcesHandle } : null,
+            user?.githubHandle ? { name: 'GitHub', handle: user.githubHandle } : null,
+          ].filter(Boolean),
+          solvedCount: summary?.solvedProblemsCount ?? totalSolved,
+          totalProblems,
+          totalAttempted,
+          streak: currentStreak,
+          accuracy: successRateNum > 0 ? Math.round(successRateNum) : null,
+          totalHours: advancedData?.timeStats?.totalHours || '0.0',
+          difficultyMix: diffMixSubtext !== 'No problems yet' ? diffMixSubtext : '',
+        }}
       />
     </div>
   );

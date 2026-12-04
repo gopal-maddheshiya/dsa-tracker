@@ -131,3 +131,27 @@ export function getPriorityTier(score) {
   return { label: 'Standard', badgeClass: 'text-text-secondary bg-surface-2 border-line' };
 }
 
+/**
+ * Target time-box budgets by problem difficulty (in minutes).
+ * @param {string} difficulty
+ * @returns {number}
+ */
+export function getTargetMinutesForDifficulty(difficulty) {
+  const key = String(difficulty || '').toLowerCase();
+  if (key === 'easy') return 15;
+  if (key === 'hard') return 50;
+  return 30;
+}
+
+/**
+ * Format elapsed seconds into clean zero-padded MM:SS tabular clock readout.
+ * @param {number} totalSeconds
+ * @returns {string}
+ */
+export function formatElapsedClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+

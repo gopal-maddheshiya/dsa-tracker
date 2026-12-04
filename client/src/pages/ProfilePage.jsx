@@ -17,10 +17,12 @@ import {
   Settings as SettingsIcon,
   Plus,
   X,
+  Share2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSummary, getAdvanced } from '../api/analytics.api.js';
 import { animateStaggerReveal } from '../lib/motion.js';
+import ShareProgressModal from '../components/common/ShareProgressModal.jsx';
 
 function sanitizePlatformHandle(raw, domainPattern) {
   if (!raw || typeof raw !== 'string') return '';
@@ -39,6 +41,7 @@ export default function ProfilePage() {
 
   // Profile Form States
   const [isEditing, setIsEditing] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [targetRole, setTargetRole] = useState(user?.targetRole ?? '');
   const [preferredLanguage, setPreferredLanguage] = useState(user?.preferredLanguage || 'C++');
@@ -243,7 +246,7 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleToggleEdit}
@@ -264,6 +267,17 @@ export default function ProfilePage() {
                 <span>Edit Profile</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsShareOpen(true)}
+            disabled={stats.loading}
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 text-xs font-medium rounded-xl bg-surface-2 hover:bg-surface-hover border border-line text-text transition-all active:scale-95 cursor-pointer disabled:opacity-55"
+            title="Export shareable progress card PNG"
+          >
+            <Share2 className="w-3.5 h-3.5 text-accent" />
+            <span>Share Card</span>
           </button>
 
           <Link
@@ -632,6 +646,22 @@ export default function ProfilePage() {
           ))}
         </div>
       </div>
+
+      <ShareProgressModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        cardStats={{
+          name: user?.name || 'Developer',
+          targetRole: user?.targetRole || '',
+          preferredLanguage: user?.preferredLanguage || '',
+          handles: platformProfiles.filter((p) => p.handle),
+          solvedCount: stats.solvedProblemsCount,
+          totalProblems: stats.totalProblems,
+          totalAttempted: stats.totalAttempted,
+          streak: stats.currentStreak,
+          totalHours: stats.totalHours,
+        }}
+      />
     </div>
   );
 }

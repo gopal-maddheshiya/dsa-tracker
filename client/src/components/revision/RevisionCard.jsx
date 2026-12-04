@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, Target, HelpCircle, AlertCircle, CheckCircle2, Plus, Code2 } from 'lucide-react';
+import { ArrowRight, Clock, Target, HelpCircle, AlertCircle, CheckCircle2, Plus, Code2, Timer } from 'lucide-react';
 import {
   DifficultyBadge,
   StatusBadge,
@@ -20,7 +20,7 @@ import {
  * Transparently discloses priority score, attempt recency, target interval, and rationale.
  * Optimized for clear reading rhythm, scannable priority, and responsive presentation.
  */
-export default function RevisionCard({ item, index, onQuickLog, onViewLogs }) {
+export default function RevisionCard({ item, index, onQuickLog, onViewLogs, onStartFocus, activeFocusId = '' }) {
   if (!item) return null;
 
   const isFirst = index === 0;
@@ -171,24 +171,39 @@ export default function RevisionCard({ item, index, onQuickLog, onViewLogs }) {
             </div>
           </div>
 
-          {/* Action Buttons: Adaptive full width row on mobile, compact inline on desktop */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          {/* Action Buttons: Adaptive compact row on mobile, inline on desktop */}
+          <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             {onViewLogs && (
               <button
                 type="button"
                 onClick={() => onViewLogs(item)}
-                className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-mono font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line hover:border-accent/40 rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs"
+                className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-mono font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line hover:border-accent/40 rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
                 title="View previous solution code & logs"
               >
                 <Code2 className="w-3.5 h-3.5 text-accent shrink-0" />
                 <span>Code</span>
               </button>
             )}
+            {onStartFocus && (
+              <button
+                type="button"
+                onClick={() => onStartFocus(item)}
+                className={`flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-mono font-medium border rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer ${
+                  activeFocusId === item.id
+                    ? 'bg-accent/15 text-accent border-accent/45 font-semibold'
+                    : 'text-text bg-surface-2 hover:bg-surface-hover border-line hover:border-accent/40'
+                }`}
+                title="Start timed focus drill for this problem"
+              >
+                <Timer className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span>Drill</span>
+              </button>
+            )}
             {onQuickLog && (
               <button
                 type="button"
                 onClick={() => onQuickLog(item)}
-                className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line hover:border-accent/40 rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs"
+                className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line hover:border-accent/40 rounded-lg transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
                 title="Quick log attempt without navigating"
               >
                 <Plus className="w-3.5 h-3.5 text-muted shrink-0" />
@@ -198,7 +213,7 @@ export default function RevisionCard({ item, index, onQuickLog, onViewLogs }) {
             <Link
               to={`/problems/${item.id}`}
               aria-label={`Review problem ${item.title}`}
-              className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-3.5 text-xs font-semibold text-white bg-gradient-to-r from-accent to-accent-hover hover:brightness-105 rounded-lg transition-all duration-150 active:scale-[0.98] shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
+              className="flex-1 sm:flex-initial h-9 inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 text-xs font-semibold text-white bg-gradient-to-r from-accent to-accent-hover hover:brightness-105 rounded-lg transition-all duration-150 active:scale-[0.98] shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
             >
               <span>Review</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
