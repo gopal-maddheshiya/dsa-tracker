@@ -292,11 +292,11 @@ export default function ProblemFilters({
         )}
       </div>
 
-      {/* 2. Quick Status Segmented Tabs (Compact & wrapping cleanly on narrow phones so nothing ever clips) */}
+      {/* 2. Quick Status Segmented Tabs (Single-line horizontally scrollable on mobile) */}
       <div
         role="group"
         aria-label="Status filters"
-        className="pt-2 sm:pt-2.5 border-t border-line/50 flex flex-wrap items-center gap-1 sm:gap-2"
+        className="pt-2 sm:pt-2.5 border-t border-line/50 flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none overscroll-x-contain min-w-0 pb-0.5 sm:pb-0"
       >
         {statusTabs.map((tab) => {
           const isSelected = tab.active;
@@ -305,7 +305,7 @@ export default function ProblemFilters({
               key={tab.id}
               type="button"
               onClick={() => onStatusChange(isSelected && tab.value !== '' ? '' : tab.value)}
-              className={`whitespace-nowrap shrink-0 h-7 sm:h-9 px-2 sm:px-3.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1 sm:gap-1.5 shadow-xs cursor-pointer ${
+              className={`whitespace-nowrap shrink-0 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-mono font-medium transition-all duration-150 active:scale-95 inline-flex items-center gap-1.5 shadow-xs cursor-pointer ${
                 isSelected
                   ? tab.activeColor || 'bg-accent text-white font-semibold'
                   : 'bg-surface-2 text-text-secondary hover:text-text hover:bg-surface-hover border border-line'

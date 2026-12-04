@@ -10,16 +10,27 @@ console.log('--- Starting Revision Layout & Filter Alignment Test Suite ---');
 
 const revisionPagePath = path.resolve(__dirname, '../src/pages/RevisionPage.jsx');
 const revisionCardPath = path.resolve(__dirname, '../src/components/revision/RevisionCard.jsx');
+const revisionSummaryPath = path.resolve(__dirname, '../src/components/revision/RevisionSummary.jsx');
 
 const revisionContent = fs.readFileSync(revisionPagePath, 'utf8');
 const cardContent = fs.readFileSync(revisionCardPath, 'utf8');
+const summaryContent = fs.readFileSync(revisionSummaryPath, 'utf8');
 
-// Test 1: Uniform urgency button heights & whitespace-nowrap
+// Test 1: Uniform urgency button heights, single-line horizontal scrolling & whitespace-nowrap
 assert(
   revisionContent.includes('whitespace-nowrap shrink-0 h-8 px-3 rounded-lg'),
   'Urgency buttons must have whitespace-nowrap, shrink-0, and uniform height h-8 to prevent jagged heights and word wrapping'
 );
-console.log('✓ Urgency filter buttons uniform height and whitespace-nowrap verified');
+assert(
+  revisionContent.includes('flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none'),
+  'Urgency tabs must render in a single horizontally scrollable row'
+);
+assert(
+  summaryContent.includes('block sm:hidden p-3 rounded-2xl specular-card animate-pulse') &&
+    summaryContent.includes('hidden sm:grid sm:grid-cols-3 gap-4 animate-pulse'),
+  'RevisionSummary must match mobile 3-column strip skeleton and desktop 3-card skeleton'
+);
+console.log('✓ Urgency filter scroll row, button heights, and RevisionSummary responsive skeletons verified');
 
 // Test 2: Dedicated topic row separation
 assert(

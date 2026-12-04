@@ -36,7 +36,7 @@ async function testProblemLayoutAndComponents() {
   assert.ok(fs.existsSync(problemsPagePath), 'ProblemsPage.jsx must exist');
   assert.ok(fs.existsSync(problemDetailPagePath), 'ProblemDetailPage.jsx must exist');
 
-  // 1. Test ProblemStatsBar calculations
+  // 1. Test ProblemStatsBar calculations and responsive mobile/desktop skeletons
   const statsContent = fs.readFileSync(statsBarPath, 'utf8');
   assert.ok(statsContent.includes('Total Tracked'), 'ProblemStatsBar must calculate Total Tracked');
   assert.ok(statsContent.includes('Solved'), 'ProblemStatsBar must calculate Solved problems');
@@ -44,12 +44,23 @@ async function testProblemLayoutAndComponents() {
   assert.ok(statsContent.includes('Unattempted'), 'ProblemStatsBar must calculate Unattempted');
   assert.ok(statsContent.includes('solvedPct'), 'ProblemStatsBar must calculate completion percentage');
   assert.ok(statsContent.includes('easyCount') && statsContent.includes('hardCount'), 'ProblemStatsBar must breakdown by difficulty');
-  console.log('✓ ProblemStatsBar metrics calculation and responsive layout verified');
+  assert.ok(
+    statsContent.includes('block sm:hidden p-2.5 rounded-2xl specular-card animate-pulse'),
+    'ProblemStatsBar loading state must match the compact mobile 4-column strip'
+  );
+  assert.ok(
+    statsContent.includes('hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-pulse'),
+    'ProblemStatsBar loading state must preserve the desktop 4-card grid'
+  );
+  console.log('✓ ProblemStatsBar metrics calculation, mobile strip skeleton, and desktop layout verified');
 
-  // 2. Test ProblemFilters uniform heights, wrapping status tabs, and compact toolbar
+  // 2. Test ProblemFilters uniform heights, single-line scrollable status tabs, and compact toolbar
   const filtersContent = fs.readFileSync(filtersPath, 'utf8');
   assert.ok(filtersContent.includes('whitespace-nowrap shrink-0'), 'Filter status pills must have whitespace-nowrap');
-  assert.ok(filtersContent.includes('flex flex-wrap items-center'), 'Filter status tabs must wrap cleanly on small phones');
+  assert.ok(
+    filtersContent.includes('flex-nowrap') && filtersContent.includes('overflow-x-auto scrollbar-none'),
+    'Filter status tabs must stay on a single horizontally scrollable line on narrow screens'
+  );
   assert.ok(filtersContent.includes('statusTabs'), 'ProblemFilters must calculate live status tab counts');
   assert.ok(filtersContent.includes('Clear all'), 'ProblemFilters must include clear all action');
   assert.ok(filtersContent.includes('Export filtered problems to CSV'), 'ProblemFilters must include CSV export option');

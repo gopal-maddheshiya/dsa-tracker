@@ -275,8 +275,8 @@ export default function RevisionPage() {
           <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl specular-card space-y-2 sm:space-y-2.5 min-w-0 max-w-full overflow-hidden">
             {/* Row 1: Urgency Status Tabs + Search Input */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-2.5">
-              {/* Urgency Tabs (Wraps cleanly on narrow phones so Hard tab never hides off-screen) */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              {/* Urgency Tabs (Single-line horizontally scrollable on narrow phones) */}
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain min-w-0 pb-0.5 md:pb-0">
                 <button
                   type="button"
                   onClick={() => setFilterUrgency('all')}

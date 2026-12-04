@@ -27,20 +27,36 @@ export default function RevisionSummary({ queue = [], loading = false, velocity 
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-pulse">
-        {[...Array(3)].map((_, i) => (
-          <div
-            key={i}
-            className="p-4 rounded-xl bg-surface border border-line shadow-xs min-h-[104px] flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between">
-              <div className="h-3.5 bg-surface-2 rounded w-24" />
-              <div className="h-4 bg-surface-2 rounded w-16" />
-            </div>
-            <div className="h-7 bg-surface-2 rounded w-14 my-2" />
-            <div className="h-3 bg-surface-2 rounded w-36" />
+      <div>
+        {/* Mobile Compact 3-Column Strip Skeleton (< sm) matching loaded strip */}
+        <div className="block sm:hidden p-3 rounded-2xl specular-card animate-pulse">
+          <div className="grid grid-cols-3 divide-x divide-line/60 text-center">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="px-1.5 py-0.5 flex flex-col items-center justify-center gap-1.5">
+                <div className="h-2.5 bg-surface-2 rounded w-12" />
+                <div className="h-6 bg-surface-2 rounded w-8" />
+                <div className="h-2 bg-surface-2 rounded w-14" />
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+
+        {/* Desktop 3-Card Row Skeleton (>= sm) */}
+        <div className="hidden sm:grid sm:grid-cols-3 gap-4 animate-pulse">
+          {[...Array(3)].map((_, i) => (
+            <div
+              key={i}
+              className="p-4 rounded-xl bg-surface border border-line shadow-xs min-h-[104px] flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-3.5 bg-surface-2 rounded w-24" />
+                <div className="h-4 bg-surface-2 rounded w-16" />
+              </div>
+              <div className="h-7 bg-surface-2 rounded w-14 my-2" />
+              <div className="h-3 bg-surface-2 rounded w-36" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

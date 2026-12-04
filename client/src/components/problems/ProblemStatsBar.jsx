@@ -41,17 +41,33 @@ export default function ProblemStatsBar({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 animate-pulse">
-        {[...Array(4)].map((_, i) => (
-          <div
-            key={i}
-            className="p-3.5 rounded-2xl specular-card min-h-[82px] flex flex-col justify-between"
-          >
-            <div className="h-3 bg-surface-2 rounded w-20" />
-            <div className="h-6 bg-surface-2 rounded w-14 my-1" />
-            <div className="h-2.5 bg-surface-2 rounded w-28" />
+      <div>
+        {/* Mobile Compact Strip Skeleton (< sm) matching loaded 4-col strip */}
+        <div className="block sm:hidden p-2.5 rounded-2xl specular-card animate-pulse">
+          <div className="grid grid-cols-4 divide-x divide-line/60 text-center">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="px-1.5 py-1 flex flex-col items-center justify-center gap-1.5">
+                <div className="h-2.5 bg-surface-2 rounded w-10" />
+                <div className="h-5 bg-surface-2 rounded w-7" />
+                <div className="h-2 bg-surface-2 rounded w-11" />
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
+
+        {/* Desktop & Tablet 4-Card Skeleton (>= sm) */}
+        <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-pulse">
+          {[...Array(4)].map((_, i) => (
+            <div
+              key={i}
+              className="p-3.5 rounded-2xl specular-card min-h-[88px] flex flex-col justify-between"
+            >
+              <div className="h-3 bg-surface-2 rounded w-20" />
+              <div className="h-6 bg-surface-2 rounded w-14 my-1" />
+              <div className="h-2.5 bg-surface-2 rounded w-28" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
