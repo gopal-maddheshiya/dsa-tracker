@@ -5,6 +5,8 @@ const authRoutes = require('./routes/auth.routes');
 const problemRoutes = require('./routes/problem.routes');
 const analyticsRoutes = require('./routes/analytics.routes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { sanitizeInput } = require('./middleware/sanitize');
+const { apiLimiter } = require('./middleware/rateLimiter');
 
 const app = express();
 
@@ -19,6 +21,17 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader('X-DNS-Prefetch-Control', 'off');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  if (
+    process.env.NODE_ENV === 'production' ||
+    req.secure ||
+    req.headers['x-forwarded-proto'] === 'https'
+  ) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 
@@ -65,6 +78,12 @@ app.use(
 
 // Global JSON Middleware with 100kb body size boundary
 app.use(express.json({ limit: '100kb' }));
+
+// Strip NoSQL operator keys ($) and prototype pollution vectors across body/query/params
+app.use(sanitizeInput);
+
+// Baseline API Rate Limiter
+app.use('/api', apiLimiter);
 
 // Base Route
 app.get('/', (req, res) => {

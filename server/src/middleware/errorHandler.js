@@ -45,10 +45,20 @@ const errorHandler = (err, req, res, next) => {
       .join(', ');
   }
 
+  // Handle MongoDB Duplicate Key Error cleanly
+  if (err.code === 11000) {
+    statusCode = 409;
+    message = 'A record with this unique value already exists';
+  }
+
+  const isDev = process.env.NODE_ENV === 'development';
+  const safeMessage =
+    statusCode >= 500 && !isDev ? 'Internal Server Error' : message;
+
   res.status(statusCode).json({
     success: false,
-    message,
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+    message: safeMessage,
+    ...(isDev && { stack: err.stack }),
   });
 };
 

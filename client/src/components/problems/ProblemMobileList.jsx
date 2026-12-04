@@ -7,6 +7,7 @@ import {
   PlatformBadge,
   formatRelativeDate,
 } from './ProblemBadges';
+import { toSafeExternalUrl } from '../../utils/safeUrl';
 
 /**
  * ProblemMobileList
@@ -55,9 +56,9 @@ export default function ProblemMobileList({
 
               {/* Utility Cluster: External Link, Edit, Delete */}
               <div className="flex items-center gap-0.5 bg-surface-2/70 p-1 rounded-xl border border-line shrink-0">
-                {problem.link && (
+                {toSafeExternalUrl(problem.link) && (
                   <a
-                    href={problem.link}
+                    href={toSafeExternalUrl(problem.link)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-8 h-8 flex items-center justify-center text-muted hover:text-accent rounded-lg hover:bg-surface transition-all active:scale-95"

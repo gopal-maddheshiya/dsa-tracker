@@ -12,17 +12,18 @@
  * @param {string} [options.message='Too many requests. Please try again later.'] - Error message on 429
  * @returns {Function} Express middleware
  */
+const DEFAULT_MAX_ENTRIES = 10000;
+
 const createRateLimiter = (options = {}) => {
   const windowMs = options.windowMs || 15 * 60 * 1000; // 15 mins default
   const max = options.max || 30;
+  const maxEntries = options.maxEntries || DEFAULT_MAX_ENTRIES;
   const message = options.message || 'Too many authentication attempts. Please try again later.';
 
   // Map of ip -> Array<timestamp>
   const hits = new Map();
 
-  // Periodic cleanup every 5 minutes to prevent memory leaks
-  const interval = setInterval(() => {
-    const now = Date.now();
+  const pruneExpired = (now) => {
     for (const [ip, timestamps] of hits.entries()) {
       const valid = timestamps.filter((t) => now - t < windowMs);
       if (valid.length === 0) {
@@ -31,6 +32,11 @@ const createRateLimiter = (options = {}) => {
         hits.set(ip, valid);
       }
     }
+  };
+
+  // Periodic cleanup every 5 minutes to prevent memory leaks
+  const interval = setInterval(() => {
+    pruneExpired(Date.now());
   }, 5 * 60 * 1000);
 
   // Allow Node process to exit even if timer is active
@@ -39,12 +45,12 @@ const createRateLimiter = (options = {}) => {
   }
 
   return (req, res, next) => {
-    // 1. Bypass during test execution to ensure fast, deterministic tests
-    if (process.env.NODE_ENV === 'test') {
+    // 1. Bypass during test execution unless explicitly overridden
+    if (process.env.NODE_ENV === 'test' && !options.enableInTest) {
       return next();
     }
 
-    const ip = req.ip || req.connection.remoteAddress || 'unknown-ip';
+    const ip = req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress || 'unknown-ip';
     const now = Date.now();
 
     const timestamps = hits.get(ip) || [];
@@ -59,11 +65,30 @@ const createRateLimiter = (options = {}) => {
       });
     }
 
+    // Bound tracked IP entries to protect against memory-exhaustion DoS
+    if (!hits.has(ip) && hits.size >= maxEntries) {
+      pruneExpired(now);
+      while (hits.size >= maxEntries) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey === undefined) break;
+        hits.delete(oldestKey);
+      }
+    }
+
     validTimestamps.push(now);
+    // Refresh insertion order for FIFO/LRU-style eviction
+    hits.delete(ip);
     hits.set(ip, validTimestamps);
     next();
   };
 };
+
+// General API rate limiter across all /api routes (240 requests / 15 mins per IP)
+const apiLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 240,
+  message: 'Too many API requests from this IP. Please slow down and try again shortly.',
+});
 
 // Default rate limiter for sensitive authentication endpoints (30 attempts / 15 mins)
 const authLimiter = createRateLimiter({
@@ -86,9 +111,26 @@ const aiLimiter = createRateLimiter({
   message: 'Too many AI insight requests. Please wait a few minutes before refreshing again.',
 });
 
+// Rate limiter for bulk starter sheet imports (10 requests / 15 mins)
+const importLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many starter sheet import requests. Please wait a few minutes before trying again.',
+});
+
+// Rate limiter for problem & attempt mutations (120 writes / 15 mins)
+const writeLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  message: 'Too many write operations. Please wait a few minutes before trying again.',
+});
+
 module.exports = {
   createRateLimiter,
+  apiLimiter,
   authLimiter,
   metadataLimiter,
   aiLimiter,
+  importLimiter,
+  writeLimiter,
 };

@@ -5,8 +5,35 @@ const { generateToken } = require('../utils/token');
 
 // Basic email regex format check
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
+const MAX_PASSWORD_LENGTH = 128;
+const GOOGLE_FETCH_TIMEOUT_MS = 7000;
 const getBodyObject = (req) =>
   req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+
+const toSafeAvatarUrl = (rawUrl) => {
+  if (typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048) return '';
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '';
+  } catch {
+    return '';
+  }
+};
+
+const fetchWithTimeout = async (url, options = {}, timeoutMs = GOOGLE_FETCH_TIMEOUT_MS) => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
 
 /**
  * @desc    Register a new user account
@@ -32,10 +59,15 @@ const signup = async (req, res, next) => {
       });
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (
+      !password ||
+      typeof password !== 'string' ||
+      password.length < 6 ||
+      password.length > MAX_PASSWORD_LENGTH
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Password is required and must be at least 6 characters long',
+        message: `Password is required and must be between 6 and ${MAX_PASSWORD_LENGTH} characters long`,
       });
     }
 
@@ -63,7 +95,7 @@ const signup = async (req, res, next) => {
     });
 
     // 5. Generate authentication token
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, undefined, user.tokenVersion || 0);
 
     // 6. Return safe response
     return res.status(201).json({
@@ -103,11 +135,18 @@ const login = async (req, res, next) => {
       });
     }
 
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid email or password',
+      });
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
 
-    // 2. Find user and explicitly select passwordHash (which is select: false)
-    const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
-    if (!user) {
+    // 2. Find user and explicitly select passwordHash + tokenVersion
+    const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash +tokenVersion');
+    if (!user || !user.passwordHash) {
       return res.status(401).json({
         success: false,
         message: 'Invalid email or password',
@@ -124,7 +163,7 @@ const login = async (req, res, next) => {
     }
 
     // 4. Generate token
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, undefined, user.tokenVersion || 0);
 
     // 5. Return safe response
     return res.status(200).json({
@@ -167,7 +206,7 @@ const formatUserResponse = (user) => ({
  */
 const getMe = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.userId).select('+passwordHash');
+    const user = await User.findById(req.user.userId).select('+passwordHash +tokenVersion');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -193,7 +232,7 @@ const getMe = async (req, res, next) => {
  */
 const updateProfile = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.userId).select('+passwordHash');
+    const user = await User.findById(req.user.userId).select('+passwordHash +tokenVersion');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -284,9 +323,14 @@ const updateProfile = async (req, res, next) => {
     }
 
     // 3. Change Password (if supplied)
+    let rotatedToken = null;
     if (newPassword !== undefined && newPassword !== '') {
       if (user.passwordHash) {
-        if (!currentPassword || typeof currentPassword !== 'string') {
+        if (
+          !currentPassword ||
+          typeof currentPassword !== 'string' ||
+          currentPassword.length > MAX_PASSWORD_LENGTH
+        ) {
           return res.status(400).json({
             success: false,
             message: 'Current password is required to set a new password',
@@ -302,14 +346,20 @@ const updateProfile = async (req, res, next) => {
         }
       }
 
-      if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      if (
+        typeof newPassword !== 'string' ||
+        newPassword.length < 6 ||
+        newPassword.length > MAX_PASSWORD_LENGTH
+      ) {
         return res.status(400).json({
           success: false,
-          message: 'New password must be at least 6 characters long',
+          message: `New password must be between 6 and ${MAX_PASSWORD_LENGTH} characters long`,
         });
       }
 
       user.passwordHash = await bcrypt.hash(newPassword, 10);
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
+      rotatedToken = generateToken(user._id, undefined, user.tokenVersion);
     }
 
     await user.save();
@@ -319,6 +369,7 @@ const updateProfile = async (req, res, next) => {
       message: 'Account details updated successfully',
       data: {
         user: formatUserResponse(user),
+        ...(rotatedToken && { token: rotatedToken }),
       },
     });
   } catch (error) {
@@ -349,8 +400,10 @@ const googleLogin = async (req, res, next) => {
       const trimmedToken = accessToken.trim();
       // Validate token audience and verified email via Google tokeninfo, and fetch profile via userinfo
       const [tokenInfoRes, userInfoRes] = await Promise.all([
-        fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(trimmedToken)}`),
-        fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        fetchWithTimeout(
+          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(trimmedToken)}`
+        ),
+        fetchWithTimeout('https://www.googleapis.com/oauth2/v3/userinfo', {
           headers: { Authorization: `Bearer ${trimmedToken}` },
         }),
       ]);
@@ -376,7 +429,7 @@ const googleLogin = async (req, res, next) => {
       };
     } else {
       // Verify ID token with Google's tokeninfo API
-      const googleRes = await fetch(
+      const googleRes = await fetchWithTimeout(
         `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential.trim())}`
       );
 
@@ -417,10 +470,12 @@ const googleLogin = async (req, res, next) => {
 
     const normalizedEmail = email.trim().toLowerCase();
 
+    const safeAvatar = toSafeAvatarUrl(picture);
+
     // Find existing user by googleId or verified email
     let user = await User.findOne({
       $or: [{ googleId }, { email: normalizedEmail }],
-    }).select('+passwordHash');
+    }).select('+passwordHash +tokenVersion');
 
     if (user) {
       let needsSave = false;
@@ -428,8 +483,8 @@ const googleLogin = async (req, res, next) => {
         user.googleId = googleId;
         needsSave = true;
       }
-      if (!user.avatar && picture) {
-        user.avatar = picture;
+      if (!user.avatar && safeAvatar) {
+        user.avatar = safeAvatar;
         needsSave = true;
       }
       if (needsSave) {
@@ -441,18 +496,18 @@ const googleLogin = async (req, res, next) => {
           name: typeof name === 'string' && name.trim() ? name.trim() : 'Google User',
           email: normalizedEmail,
           googleId,
-          avatar: typeof picture === 'string' ? picture : '',
+          avatar: safeAvatar,
         });
       } catch (createErr) {
         if (createErr.code === 11000) {
-          user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
+          user = await User.findOne({ email: normalizedEmail }).select('+passwordHash +tokenVersion');
         } else {
           throw createErr;
         }
       }
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, undefined, user.tokenVersion || 0);
 
     return res.status(200).json({
       success: true,
@@ -549,10 +604,15 @@ const resetPassword = async (req, res, next) => {
       });
     }
 
-    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+    if (
+      !newPassword ||
+      typeof newPassword !== 'string' ||
+      newPassword.length < 6 ||
+      newPassword.length > MAX_PASSWORD_LENGTH
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'New password is required and must be at least 6 characters long',
+        message: `New password is required and must be between 6 and ${MAX_PASSWORD_LENGTH} characters long`,
       });
     }
 
@@ -561,7 +621,7 @@ const resetPassword = async (req, res, next) => {
     const user = await User.findOne({
       resetPasswordToken: hashedToken,
       resetPasswordExpires: { $gt: Date.now() },
-    }).select('+passwordHash');
+    }).select('+passwordHash +tokenVersion');
 
     if (!user) {
       return res.status(400).json({
@@ -572,11 +632,12 @@ const resetPassword = async (req, res, next) => {
 
     const salt = await bcrypt.genSalt(10);
     user.passwordHash = await bcrypt.hash(newPassword, salt);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();
 
-    const authToken = generateToken(user._id);
+    const authToken = generateToken(user._id, undefined, user.tokenVersion);
 
     return res.status(200).json({
       success: true,

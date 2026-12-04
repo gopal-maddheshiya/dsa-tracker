@@ -5,6 +5,7 @@ import {
   formatElapsedClock,
   getTargetMinutesForDifficulty,
 } from '../../lib/revisionUtils.js';
+import { toSafeExternalUrl } from '../../utils/safeUrl';
 
 export { formatElapsedClock, getTargetMinutesForDifficulty };
 
@@ -57,11 +58,11 @@ export default function FocusTimerBar({
               <p className="text-sm sm:text-base font-bold text-text truncate">
                 {problem.title}
               </p>
-              {problem.link && (
+              {toSafeExternalUrl(problem.link) && (
                 <a
-                  href={problem.link}
+                  href={toSafeExternalUrl(problem.link)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-muted hover:text-accent shrink-0 p-0.5 rounded transition-colors"
                   title="Open problem statement"
                   aria-label="Open problem statement"

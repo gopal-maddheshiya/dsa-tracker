@@ -7,6 +7,7 @@ import {
   PlatformBadge,
   formatRelativeDate,
 } from './ProblemBadges';
+import { toSafeExternalUrl } from '../../utils/safeUrl';
 
 /**
  * ProblemTable
@@ -138,9 +139,9 @@ export default function ProblemTable({
                       >
                         {problem.title}
                       </Link>
-                      {problem.link && (
+                      {toSafeExternalUrl(problem.link) && (
                         <a
-                          href={problem.link}
+                          href={toSafeExternalUrl(problem.link)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-muted/60 hover:text-accent p-0.5 rounded transition-colors shrink-0 inline-flex items-center"

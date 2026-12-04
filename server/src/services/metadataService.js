@@ -9,6 +9,7 @@ const net = require('net');
 
 const DEFAULT_TIMEOUT_MS = 7000;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MB cap
+const MAX_CODEFORCES_BYTES = 10 * 1024 * 1024; // 10 MB cap for full problemset index
 const MAX_REDIRECTS = 3;
 const CODEFORCES_CACHE_TTL_MS = 15 * 60 * 1000;
 
@@ -17,12 +18,40 @@ let codeforcesCache = {
   problems: null,
 };
 
-function isPrivateOrBlockedIp(ip) {
-  if (!ip) return true;
-  let normalized = ip.toLowerCase();
-  if (normalized.startsWith('::ffff:')) {
-    normalized = normalized.slice(7);
+function expandIpv6ToWords(ip) {
+  let clean = ip.toLowerCase();
+  // Convert trailing embedded IPv4 (e.g., ::ffff:127.0.0.1) into 2 hex words
+  const lastColon = clean.lastIndexOf(':');
+  if (lastColon !== -1 && clean.slice(lastColon + 1).includes('.')) {
+    const ipv4Part = clean.slice(lastColon + 1);
+    if (net.isIP(ipv4Part) !== 4) return null;
+    const octets = ipv4Part.split('.').map(Number);
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    clean = `${clean.slice(0, lastColon)}:${hi}:${lo}`;
   }
+
+  const sides = clean.split('::');
+  if (sides.length > 2) return null;
+
+  const parseGroups = (part) => (part === '' ? [] : part.split(':').map((g) => parseInt(g, 16)));
+  if (sides.length === 2) {
+    const left = parseGroups(sides[0]);
+    const right = parseGroups(sides[1]);
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    return [...left, ...Array(missing).fill(0), ...right];
+  }
+
+  const full = parseGroups(clean);
+  return full.length === 8 ? full : null;
+}
+
+function isPrivateOrBlockedIp(ip) {
+  if (!ip || typeof ip !== 'string') return true;
+  // Strip IPv6 brackets and zone index (e.g. "[fe80::1%eth0]")
+  const normalized = ip.trim().replace(/^\[|\]$/g, '').split('%')[0].toLowerCase();
+  if (!normalized) return true;
 
   const version = net.isIP(normalized);
   if (version === 4) {
@@ -41,10 +70,45 @@ function isPrivateOrBlockedIp(ip) {
   }
 
   if (version === 6) {
-    if (normalized === '::' || normalized === '::1') return true;
-    if (normalized.startsWith('fe80:') || normalized.startsWith('fc') || normalized.startsWith('fd')) {
+    const words = expandIpv6ToWords(normalized);
+    if (!words) return true;
+
+    const allZeroPrefix = words.slice(0, 5).every((w) => w === 0);
+    // Unspecified :: (0:0:0:0:0:0:0:0) or Loopback ::1 (0:0:0:0:0:0:0:1)
+    if (allZeroPrefix && words[5] === 0 && words[6] === 0 && (words[7] === 0 || words[7] === 1)) {
       return true;
     }
+    // IPv4-mapped ::ffff:0:0/96 or IPv4-compatible ::0:0/96
+    if (allZeroPrefix && (words[5] === 0xffff || words[5] === 0)) {
+      const embeddedIpv4 = [
+        (words[6] >> 8) & 0xff,
+        words[6] & 0xff,
+        (words[7] >> 8) & 0xff,
+        words[7] & 0xff,
+      ].join('.');
+      return isPrivateOrBlockedIp(embeddedIpv4);
+    }
+
+    const first = words[0];
+    // Unique local fc00::/7
+    if ((first & 0xfe00) === 0xfc00) return true;
+    // Link-local fe80::/10
+    if ((first & 0xffc0) === 0xfe80) return true;
+    // Deprecated site-local fec0::/10
+    if ((first & 0xffc0) === 0xfec0) return true;
+    // Multicast ff00::/8
+    if ((first & 0xff00) === 0xff00) return true;
+    // NAT64 well-known prefix 64:ff9b::/96 (check embedded IPv4)
+    if (first === 0x0064 && words[1] === 0xff9b && words[2] === 0 && words[3] === 0) {
+      const embeddedNat64 = [
+        (words[6] >> 8) & 0xff,
+        words[6] & 0xff,
+        (words[7] >> 8) & 0xff,
+        words[7] & 0xff,
+      ].join('.');
+      return isPrivateOrBlockedIp(embeddedNat64);
+    }
+
     return false;
   }
 
@@ -63,11 +127,16 @@ async function assertSafeExternalUrl(rawUrl) {
     throw new Error('Only HTTP and HTTPS problem URLs are permitted.');
   }
 
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    throw new Error('Non-standard network ports are not permitted.');
+  }
+
   if (parsed.username || parsed.password) {
     throw new Error('URLs with embedded credentials are not allowed.');
   }
 
-  const hostname = parsed.hostname.toLowerCase();
+  // Strip square brackets from IPv6 literals before net.isIP / DNS validation
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
     !hostname ||
     hostname === 'localhost' ||
@@ -118,6 +187,11 @@ async function readBoundedText(response, maxBytes = MAX_RESPONSE_BYTES) {
   }
 
   return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
+}
+
+async function readBoundedJson(response, maxBytes = MAX_RESPONSE_BYTES) {
+  const raw = await readBoundedText(response, maxBytes);
+  return JSON.parse(raw);
 }
 
 /**
@@ -217,7 +291,7 @@ async function fetchLeetCode(url) {
     throw new Error(`LeetCode API returned status ${response.status}`);
   }
 
-  const data = await response.json();
+  const data = await readBoundedJson(response);
   const question = data?.data?.question;
   if (!question || !question.title) {
     throw new Error('LeetCode problem not found or slug is invalid.');
@@ -327,7 +401,7 @@ async function fetchHackerRank(url) {
 
   const slug = match[1].toLowerCase().trim();
   const response = await fetchWithTimeout(
-    `https://www.hackerrank.com/rest/contests/master/challenges/${slug}`,
+    `https://www.hackerrank.com/rest/contests/master/challenges/${encodeURIComponent(slug)}`,
     {
       headers: {
         'User-Agent':
@@ -342,7 +416,7 @@ async function fetchHackerRank(url) {
     throw new Error(`HackerRank API returned status ${response.status}`);
   }
 
-  const json = await response.json();
+  const json = await readBoundedJson(response);
   const model = json?.model;
   if (!model || !model.name) {
     throw new Error('HackerRank challenge not found.');
@@ -395,7 +469,7 @@ async function fetchCodeforces(url) {
       throw new Error(`Codeforces API returned status ${response.status}`);
     }
 
-    const json = await response.json();
+    const json = await readBoundedJson(response, MAX_CODEFORCES_BYTES);
     if (json.status !== 'OK' || !Array.isArray(json.result?.problems)) {
       throw new Error('Failed to query Codeforces problemset.');
     }
@@ -525,5 +599,6 @@ module.exports = {
   extractProblemMetadata,
   normalizeDifficulty,
   assertSafeExternalUrl,
+  isPrivateOrBlockedIp,
 };
 

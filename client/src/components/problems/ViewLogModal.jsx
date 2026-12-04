@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { toSafeExternalUrl } from '../../utils/safeUrl';
 import {
   X,
   Code2,
@@ -182,9 +183,9 @@ export default function ViewLogModal({
               >
                 {problem.title}
               </h2>
-              {problem.link && (
+              {toSafeExternalUrl(problem.link) && (
                 <a
-                  href={problem.link}
+                  href={toSafeExternalUrl(problem.link)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-muted/60 hover:text-accent p-0.5 rounded transition-colors inline-flex items-center shrink-0"

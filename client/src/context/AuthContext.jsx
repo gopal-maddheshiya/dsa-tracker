@@ -117,6 +117,9 @@ export function AuthProvider({ children }) {
 
   const updateProfile = useCallback(async (updateData) => {
     const res = await authApi.updateProfile(updateData);
+    if (res?.data?.token) {
+      authStorage.setToken(res.data.token);
+    }
     if (res?.data?.user) {
       setUser(res.data.user);
       return res.data.user;

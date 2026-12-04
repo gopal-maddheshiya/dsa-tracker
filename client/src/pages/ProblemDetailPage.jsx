@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { toSafeExternalUrl } from '../utils/safeUrl';
 import {
   ArrowLeft,
   ExternalLink,
@@ -337,9 +338,9 @@ export default function ProblemDetailPage() {
               <DifficultyBadge difficulty={problem.difficulty} />
               <PlatformBadge platform={problem.platform} />
 
-              {problem.link && (
+              {toSafeExternalUrl(problem.link) && (
                 <a
-                  href={problem.link}
+                  href={toSafeExternalUrl(problem.link)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs text-accent hover:underline ml-1 font-mono"

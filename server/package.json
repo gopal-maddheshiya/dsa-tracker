@@ -7,7 +7,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "seed:demo": "node scripts/seedDemo.js",
-    "test": "node test/health.test.js && node test/models.test.js && node test/auth.test.js && node test/problems.test.js && node test/metadata.test.js && node test/analytics.test.js && node test/seed.test.js",
+    "test": "node test/health.test.js && node test/models.test.js && node test/auth.test.js && node test/problems.test.js && node test/metadata.test.js && node test/analytics.test.js && node test/seed.test.js && node test/security.test.js",
     "test:e2e": "node test/regressionSimulation.test.js"
   },
   "keywords": [

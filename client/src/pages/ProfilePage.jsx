@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { toSafeExternalUrl } from '../utils/safeUrl';
 import {
   Mail,
   Calendar,
@@ -620,11 +621,11 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {p.url ? (
+              {toSafeExternalUrl(p.url) ? (
                 <a
-                  href={p.url}
+                  href={toSafeExternalUrl(p.url)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="p-2 rounded-lg text-muted hover:text-text hover:bg-surface-2 border border-transparent hover:border-line transition-all shrink-0"
                   title={`View ${p.name} profile`}
                   aria-label={`View ${p.name} profile`}

@@ -1,12 +1,14 @@
 const mongoose = require('mongoose');
+const User = require('../models/User');
 const { verifyToken } = require('../utils/token');
 
 /**
  * Authentication Middleware
  * Validates incoming HTTP requests containing a Bearer token in the Authorization header.
+ * Verifies user existence and tokenVersion to invalidate revoked/post-password-reset JWTs.
  * Attaches decoded user identity ({ userId }) to req.user on success.
  */
-const requireAuth = (req, res, next) => {
+const requireAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
@@ -33,8 +35,26 @@ const requireAuth = (req, res, next) => {
         message: 'Invalid or expired authentication token',
       });
     }
+
+    const user = await User.findById(decoded.userId).select('_id tokenVersion').lean();
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'User account no longer exists',
+      });
+    }
+
+    const tokenVersion = Number.isInteger(decoded.tv) ? decoded.tv : 0;
+    const currentVersion = Number.isInteger(user.tokenVersion) ? user.tokenVersion : 0;
+    if (tokenVersion !== currentVersion) {
+      return res.status(401).json({
+        success: false,
+        message: 'Session expired due to password change. Please log in again.',
+      });
+    }
+
     req.user = {
-      userId: decoded.userId,
+      userId: user._id.toString(),
     };
     next();
   } catch (error) {

@@ -18,11 +18,12 @@ const getJwtSecret = () => {
  * @param {string} expiresIn - Token expiration window (defaults to 7 days)
  * @returns {string} Signed JWT
  */
-const generateToken = (userId, expiresIn = '7d') => {
+const generateToken = (userId, expiresIn = '7d', tokenVersion = 0) => {
   const secret = getJwtSecret();
   return jwt.sign(
     {
       userId: userId.toString(),
+      tv: Number.isInteger(tokenVersion) ? tokenVersion : 0,
     },
     secret,
     {

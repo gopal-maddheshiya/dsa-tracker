@@ -34,7 +34,13 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: [2048, 'Avatar URL is too long'],
+      match: [/^$|^https?:\/\/.+/i, 'Avatar must be a valid HTTP or HTTPS URL'],
       default: '',
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      select: false,
     },
     resetPasswordToken: {
       type: String,
