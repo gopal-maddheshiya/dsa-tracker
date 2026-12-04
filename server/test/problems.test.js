@@ -503,7 +503,60 @@ async function runProblemsTests() {
     );
     console.log('✓ 35–38. Problem deletion and attempt cascade deletion verified');
 
-    console.log('--- All 38 Phase 5 Integration Tests Passed Successfully ---');
+    // =========================================================================
+    // 39–41: STARTER SHEETS CATALOG & IDEMPOTENT IMPORT
+    // =========================================================================
+    const unauthSheetsRes = await fetch(`${baseUrl}/api/problems/sheets`);
+    assert.strictEqual(unauthSheetsRes.status, 401, '39. Unauthenticated /sheets must return 401');
+
+    const sheetsRes = await authFetch(`${baseUrl}/api/problems/sheets`, {}, tokenA);
+    assert.strictEqual(sheetsRes.status, 200);
+    const sheetsJson = await sheetsRes.json();
+    const sheets = sheetsJson.data.sheets;
+    assert.ok(Array.isArray(sheets) && sheets.length >= 3, 'Should return at least 3 starter sheets');
+    assert.ok(sheets.some((s) => s.id === 'blind-75' && s.count === 15), 'blind-75 catalog entry must exist');
+
+    const badImportRes = await authFetch(
+      `${baseUrl}/api/problems/import-sheet`,
+      { method: 'POST', body: JSON.stringify({ sheetId: 'does-not-exist' }) },
+      tokenA
+    );
+    assert.strictEqual(badImportRes.status, 400, 'Unknown sheetId must return 400');
+
+    const importRes1 = await authFetch(
+      `${baseUrl}/api/problems/import-sheet`,
+      { method: 'POST', body: JSON.stringify({ sheetId: 'blind-75' }) },
+      tokenA
+    );
+    assert.strictEqual(importRes1.status, 200);
+    const importData1 = (await importRes1.json()).data;
+    assert.strictEqual(importData1.importedCount, 14, '40. Initial import should add 14 new Blind 75 problems and skip existing Two Sum');
+    assert.strictEqual(importData1.skippedCount, 1);
+
+    // Cross-user isolation: User B gets all 15 problems independently
+    const importResB = await authFetch(
+      `${baseUrl}/api/problems/import-sheet`,
+      { method: 'POST', body: JSON.stringify({ sheetId: 'blind-75' }) },
+      tokenB
+    );
+    assert.strictEqual(importResB.status, 200);
+    const importDataB = (await importResB.json()).data;
+    assert.strictEqual(importDataB.importedCount, 15, '40b. Fresh User B should import all 15 Blind 75 problems');
+    assert.strictEqual(importDataB.skippedCount, 0);
+
+    // Idempotent re-import must skip duplicates
+    const importRes2 = await authFetch(
+      `${baseUrl}/api/problems/import-sheet`,
+      { method: 'POST', body: JSON.stringify({ sheetId: 'blind-75' }) },
+      tokenA
+    );
+    assert.strictEqual(importRes2.status, 200);
+    const importData2 = (await importRes2.json()).data;
+    assert.strictEqual(importData2.importedCount, 0, '41. Re-importing same sheet must insert 0 duplicates');
+    assert.strictEqual(importData2.skippedCount, 15);
+    console.log('✓ 39–41. Starter sheets catalog, bulk import, and idempotent deduplication verified');
+
+    console.log('--- All 41 Phase 5 Integration Tests Passed Successfully ---');
   } finally {
     server.close();
     await mongoose.disconnect();

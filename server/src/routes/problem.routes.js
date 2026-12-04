@@ -8,12 +8,18 @@ const {
   updateProblem,
   deleteProblem,
   fetchProblemMetadata,
+  getStarterSheets,
+  importStarterSheet,
 } = require('../controllers/problem.controller');
 const attemptRoutes = require('./attempt.routes');
 const { metadataLimiter } = require('../middleware/rateLimiter');
 
 // All problem routes require authentication
 router.use(requireAuth);
+
+// Curated Starter Sheets endpoints (MUST be declared before /:id)
+router.get('/sheets', getStarterSheets);
+router.post('/import-sheet', importStarterSheet);
 
 // Metadata extraction endpoint (MUST be declared before /:id)
 router.post('/fetch-metadata', metadataLimiter, fetchProblemMetadata);

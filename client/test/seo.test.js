@@ -47,6 +47,22 @@ function runSeoTests() {
   assert.ok(schemaTypes.includes('FAQPage'), 'JSON-LD must include FAQPage');
   console.log('✓ index.html canonical, OpenGraph, and JSON-LD validated');
 
+  const landingSrc = fs.readFileSync(path.join(clientRoot, 'src/pages/LandingPage.jsx'), 'utf8');
+  assert.ok(landingSrc.includes('<InteractiveHeroPreview'), 'LandingPage must render InteractiveHeroPreview');
+  assert.ok(landingSrc.includes('<CockpitShowcase'), 'LandingPage must render CockpitShowcase with real UI captures');
+  assert.ok(!landingSrc.includes('/og-image.png'), 'LandingPage must use live app cockpit captures instead of old og-image artwork');
+  assert.ok(landingSrc.includes('STARTER_SHEETS_META'), 'LandingPage must showcase curated starter sheets');
+  assert.ok(landingSrc.includes('Built to outlast static spreadsheets'), 'LandingPage must highlight spreadsheet contrast concisely');
+
+  const previewKeys = ['dashboard', 'analytics', 'revision', 'problems'];
+  for (const key of previewKeys) {
+    for (const mode of ['dark', 'light']) {
+      const assetPath = path.join(clientRoot, `public/previews/${key}-${mode}.webp`);
+      assert.ok(fs.existsSync(assetPath), `Missing real cockpit screenshot: ${key}-${mode}.webp`);
+    }
+  }
+  console.log('✓ LandingPage interactive showcase, real preview WebPs, & starter sheets verified');
+
   console.log('--- All SEO & Crawlability Tests Passed ---');
 }
 

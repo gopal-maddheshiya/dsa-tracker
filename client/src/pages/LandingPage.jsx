@@ -2,68 +2,46 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  BarChart3,
   Bot,
   CalendarClock,
-  CheckCircle2,
-  Code2,
-  Compass,
+  Layers,
   Moon,
-  Sparkles,
   Sun,
-  Target,
   Zap,
   ChevronDown,
+  History,
 } from 'lucide-react';
 import LogoMark from '../components/common/LogoMark';
+import InteractiveHeroPreview from '../components/landing/InteractiveHeroPreview';
+import CockpitShowcase from '../components/landing/CockpitShowcase';
+import { STARTER_SHEETS_META } from '../data/starterSheetsMeta';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 
-const FEATURES = [
+const BENTO_PILLARS = [
+  {
+    icon: History,
+    title: 'Attempts never overwrite history',
+    description:
+      'Every retry is logged separately with solve status, duration, and approach quality instead of flattening progress into one spreadsheet cell.',
+  },
   {
     icon: CalendarClock,
-    title: 'Deterministic Spaced Repetition',
+    title: 'Deterministic 2 / 5 / 14-day recall',
     description:
-      'Leitner-inspired intervals (2 days for struggled, 5 days for revisit-needed, 14 days for solved) rank every overdue problem automatically.',
+      'Struggled problems return in 2 days and solved problems stretch to 14 days—ranked automatically by Leitner priority.',
   },
   {
     icon: Bot,
-    title: 'Gemini AI Study Coach',
+    title: 'Gemini AI Coach on your metrics',
     description:
-      'Analyze topic struggle ratios, solve consistency, and recall trends to get specific next-session study actions tailored to your weak spots.',
+      'Detects weak categories like Dynamic Programming or Graphs from real failure patterns and recommends targeted next steps.',
   },
   {
-    icon: Code2,
-    title: 'Multi-Platform Problem Bank',
+    icon: Layers,
+    title: 'Start populated, not empty',
     description:
-      'Track LeetCode, GeeksforGeeks, CodeChef, HackerRank, and custom interview problems side by side without overwriting historical attempts.',
-  },
-  {
-    icon: BarChart3,
-    title: 'Topic Mastery & Velocity Analytics',
-    description:
-      'Spot weak categories like Dynamic Programming, Graphs, or Trees early using solve velocity curves, approach quality mix, and topic tables.',
-  },
-];
-
-const WORKFLOW_STEPS = [
-  {
-    step: '01',
-    title: 'Log problems and separate practice attempts',
-    detail:
-      'Save canonical problem metadata (title, platform, difficulty, topic tags) once, then record every practice session with solve status, duration, and notes.',
-  },
-  {
-    step: '02',
-    title: 'Follow your daily priority revision queue',
-    detail:
-      'DSA Tracker calculates days elapsed since your last attempt and amplifies problems you struggled on so nothing slips before interviews.',
-  },
-  {
-    step: '03',
-    title: 'Eliminate blind spots with AI analytics',
-    detail:
-      'Review topic struggle rates, difficulty distribution, and Gemini AI study advice to decide what to drill next.',
+      'Import Blind 75, NeetCode patterns, or Striver packs in one click—or paste any LeetCode URL to auto-fill metadata.',
   },
 ];
 
@@ -86,7 +64,7 @@ const FAQS = [
   },
   {
     q: 'Is DSA Tracker free to use?',
-    a: 'Yes, DSA Tracker is free to use. You can create a free account, sign in with Google, or explore all 35 preloaded sample problems immediately using Try Demo Workspace.',
+    a: 'Yes, DSA Tracker is free to use. You can create a free account, sign in with Google, import Blind 75 / NeetCode starter sheets, or explore all 35 preloaded sample problems immediately using Try Demo Workspace.',
   },
 ];
 
@@ -112,23 +90,24 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text flex flex-col">
-      {/* Top Semantic Navigation */}
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
-          <Link to="/" className="inline-flex items-center gap-2 sm:gap-2.5 group shrink-0 min-w-0">
+    <div className="min-h-screen bg-bg text-text flex flex-col relative">
+      {/* Subtle Top Studio Radial Wash */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.08),transparent_65%)]"
+      />
+
+      {/* Minimal Header Navigation */}
+      <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/85 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-15 sm:h-16 flex items-center justify-between gap-2 sm:gap-4 py-2.5">
+          <Link to="/" className="inline-flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
             <LogoMark size="sm" animated={false} />
-            <div className="flex flex-col min-w-0">
-              <span className="font-bold text-sm tracking-tight text-text leading-tight whitespace-nowrap">
-                DSA Tracker
-              </span>
-              <span className="hidden sm:block text-[11px] font-mono text-text-secondary leading-none mt-0.5 whitespace-nowrap">
-                Spaced Repetition Prep
-              </span>
-            </div>
+            <span className="font-display font-bold text-sm sm:text-base tracking-tight text-text whitespace-nowrap">
+              DSA Tracker
+            </span>
           </Link>
 
-          <nav aria-label="Primary navigation" className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <nav aria-label="Primary navigation" className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
@@ -140,109 +119,133 @@ export default function LandingPage() {
             </button>
             <Link
               to="/login"
-              className="px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-line bg-surface hover:bg-surface-hover text-text transition-colors whitespace-nowrap"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-medium rounded-lg text-text-secondary hover:text-text hover:bg-surface-2 transition-colors whitespace-nowrap"
             >
               Sign in
             </Link>
             <Link
               to="/signup"
-              className="px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-[#c2410c] hover:bg-[#9a3412] text-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-lg bg-[#c2410c] hover:bg-[#9a3412] text-white transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span className="sm:hidden">Get Started</span>
-              <span className="hidden sm:inline">Get Started Free</span>
+              <span className="hidden sm:inline">Start Free</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </Link>
           </nav>
         </div>
       </header>
 
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-14 sm:pt-16 sm:pb-20">
-          <div className="max-w-3xl space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-line bg-surface text-xs font-mono text-text-secondary">
-              <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-              <span>Free Coding Interview &amp; LeetCode Practice Cockpit</span>
-            </div>
+      <main className="flex-1 relative z-10">
+        {/* 1. Spacious Editorial Hero + Quiet Interactive Widget */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-14 sm:pt-20 sm:pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12">
+            {/* Hero Copy */}
+            <div className="lg:col-span-6 space-y-5">
+              <div className="inline-flex items-center gap-2 text-xs font-mono text-text-secondary">
+                <span className="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true" />
+                <span>Spaced Repetition · Topic Analytics · Gemini AI</span>
+              </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-text leading-[1.12]">
-              DSA Tracker — Master Data Structures &amp; Algorithms with Spaced Repetition
-            </h1>
+              <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-text leading-[1.08]">
+                DSA Tracker that schedules what you&apos;re{' '}
+                <span className="text-accent">about to forget.</span>
+              </h1>
 
-            <p className="text-sm sm:text-base text-text-secondary leading-relaxed max-w-2xl">
-              Stop forgetting patterns you solved last month. DSA Tracker separates your problem bank
-              from timestamped practice attempts, prioritizes overdue topics using a deterministic
-              Leitner revision queue, and pairs real-time weakness analytics with a Gemini AI Study Coach.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                to="/signup"
-                className="h-11 px-5 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-sm"
-              >
-                <span>Start Tracking Free</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-
-              <button
-                type="button"
-                onClick={handleDemoStart}
-                disabled={demoLoading}
-                className="h-11 px-5 rounded-xl border border-line bg-surface hover:bg-surface-hover text-text text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <Zap className="w-4 h-4 text-accent" aria-hidden="true" />
-                <span>{demoLoading ? 'Launching Demo...' : 'Try Demo Workspace (35 Problems)'}</span>
-              </button>
-            </div>
-
-            {demoError && (
-              <p className="text-xs text-danger font-medium" role="status">
-                {demoError}
+              <p className="text-sm sm:text-base text-text-secondary leading-relaxed max-w-lg">
+                Log LeetCode and GeeksforGeeks attempts separately, automate 2 / 5 / 14-day Leitner
+                reviews, and turn weak patterns into interview readiness.
               </p>
-            )}
 
-            <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-text-secondary">
-              <li className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-easy" aria-hidden="true" />
-                <span>LeetCode, GeeksforGeeks, CodeChef &amp; HackerRank</span>
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-easy" aria-hidden="true" />
-                <span>2 / 5 / 14-day Leitner review intervals</span>
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-easy" aria-hidden="true" />
-                <span>Google One-Click Sign-In &amp; Offline PWA</span>
-              </li>
-            </ul>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  to="/signup"
+                  className="h-11 px-5 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors shadow-xs"
+                >
+                  <span>Start Tracking Free</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={handleDemoStart}
+                  disabled={demoLoading}
+                  className="h-11 px-5 rounded-xl border border-line bg-surface hover:bg-surface-hover text-text text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <Zap className="w-4 h-4 text-accent" aria-hidden="true" />
+                  <span>{demoLoading ? 'Launching...' : 'Try Demo Workspace'}</span>
+                </button>
+              </div>
+
+              {demoError && (
+                <p className="text-xs text-danger font-medium" role="status">
+                  {demoError}
+                </p>
+              )}
+
+              <p className="text-xs font-mono text-text-secondary pt-1">
+                Free forever · Blind 75 &amp; Striver packs included · Google Sign-In
+              </p>
+            </div>
+
+            {/* Interactive Leitner Simulator */}
+            <div className="lg:col-span-6">
+              <InteractiveHeroPreview />
+            </div>
           </div>
         </section>
 
-        {/* Feature Grid */}
-        <section aria-labelledby="features-heading" className="border-t border-line bg-surface/50 py-12 sm:py-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl mb-8">
-              <h2 id="features-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-text">
-                Everything You Need to Retain Coding Patterns
+        {/* 2. Authentic Live Product Gallery */}
+        <section aria-labelledby="preview-heading" className="border-t border-line/70 py-14 sm:py-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-7">
+            <div className="text-left sm:text-center max-w-xl sm:mx-auto space-y-2">
+              <h2
+                id="preview-heading"
+                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-text"
+              >
+                One cockpit. Every practice signal.
               </h2>
-              <p className="text-sm text-text-secondary mt-1.5">
-                Built around deliberate practice mechanics instead of passive spreadsheets.
+              <p className="text-sm text-text-secondary">
+                Switch views below to inspect the live workspace across Obsidian Dark and Porcelain Light.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-              {FEATURES.map((item) => {
+            <CockpitShowcase onTryDemo={handleDemoStart} demoLoading={demoLoading} />
+          </div>
+        </section>
+
+        {/* 3. Hairline 2x2 Bento (No Repetitive Boxes) */}
+        <section aria-labelledby="pillars-heading" className="border-t border-line/70 py-14 sm:py-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+            <div className="max-w-xl space-y-2">
+              <h2
+                id="pillars-heading"
+                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-text"
+              >
+                Built to outlast static spreadsheets.
+              </h2>
+              <p className="text-sm text-text-secondary">
+                Checklists record what you touched once. DSA Tracker measures what you retain under pressure.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 rounded-2xl border border-line bg-surface overflow-hidden divide-y md:divide-y-0">
+              {BENTO_PILLARS.map((item, idx) => {
                 const Icon = item.icon;
+                const borderModifiers = [
+                  'md:border-r md:border-b border-line',
+                  'md:border-b border-line',
+                  'md:border-r border-line',
+                  '',
+                ][idx];
                 return (
-                  <article
-                    key={item.title}
-                    className="rounded-xl border border-line bg-surface p-5 sm:p-6 space-y-2.5"
-                  >
-                    <div className="w-9 h-9 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-text">
+                  <article key={item.title} className={`p-6 sm:p-8 space-y-2.5 ${borderModifiers}`}>
+                    <div className="w-8 h-8 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-accent">
                       <Icon className="w-4 h-4" aria-hidden="true" />
                     </div>
-                    <h3 className="text-base font-semibold text-text">{item.title}</h3>
-                    <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                    <h3 className="text-base font-display font-semibold text-text">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-md">
                       {item.description}
                     </p>
                   </article>
@@ -252,66 +255,82 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* How It Works */}
-        <section aria-labelledby="how-heading" className="border-t border-line py-12 sm:py-16">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="max-w-2xl mb-8">
-              <h2 id="how-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-text flex items-center gap-2">
-                <Compass className="w-5 h-5 text-accent" aria-hidden="true" />
-                <span>How DSA Tracker Works</span>
-              </h2>
-              <p className="text-sm text-text-secondary mt-1.5">
-                A repeatable 3-step interview prep loop engineered for long-term recall.
-              </p>
+        {/* 4. Hairline Curated Starter Sheets Strip */}
+        <section aria-labelledby="sheets-heading" className="border-t border-line/70 py-14 sm:py-20">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-7">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="space-y-1.5">
+                <h2
+                  id="sheets-heading"
+                  className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-text"
+                >
+                  Curated starter tracks
+                </h2>
+                <p className="text-sm text-text-secondary">
+                  Load Blind 75, NeetCode patterns, or Striver DP &amp; Graphs in one click after signup.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-text-secondary">
+                39 curated interview problems · Zero duplicates
+              </span>
             </div>
 
-            <ol className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              {WORKFLOW_STEPS.map((item) => (
-                <li
-                  key={item.step}
-                  className="rounded-xl border border-line bg-surface p-5 space-y-2"
+            <div className="grid grid-cols-1 md:grid-cols-3 rounded-2xl border border-line bg-surface divide-y md:divide-y-0 md:divide-x divide-line overflow-hidden">
+              {STARTER_SHEETS_META.map((sheet) => (
+                <article
+                  key={sheet.id}
+                  className="p-6 flex flex-col justify-between gap-5"
                 >
-                  <span className="inline-block text-xs font-mono font-semibold text-text-secondary">
-                    STEP {item.step}
-                  </span>
-                  <h3 className="text-sm sm:text-base font-semibold text-text">{item.title}</h3>
-                  <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                    {item.detail}
-                  </p>
-                </li>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-text-secondary">
+                      <span>{sheet.count} Problems</span>
+                      <span>
+                        {sheet.difficulties.easy}E · {sheet.difficulties.medium}M · {sheet.difficulties.hard}H
+                      </span>
+                    </div>
+                    <h3 className="text-base font-display font-bold text-text">{sheet.name}</h3>
+                    <p className="text-xs text-text-secondary leading-relaxed">
+                      {sheet.tagline}. {sheet.topics.slice(0, 3).join(', ')} &amp; more.
+                    </p>
+                  </div>
+
+                  <Link
+                    to="/signup"
+                    state={{ from: { pathname: '/problems', search: `?sheet=${sheet.id}` } }}
+                    className="text-xs font-mono font-semibold text-accent hover:underline inline-flex items-center gap-1.5 self-start"
+                  >
+                    <span>
+                      Import {sheet.id === 'blind-75' ? 'Blind 75' : sheet.name.split(' ')[0]}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
+                </article>
               ))}
-            </ol>
+            </div>
           </div>
         </section>
 
-        {/* Frequently Asked Questions (Matches FAQPage Schema) */}
-        <section aria-labelledby="faq-heading" className="border-t border-line bg-surface/50 py-12 sm:py-16">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6">
-            <div className="mb-7">
-              <h2 id="faq-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-text flex items-center gap-2">
-                <Target className="w-5 h-5 text-accent" aria-hidden="true" />
-                <span>Frequently Asked Questions</span>
-              </h2>
-              <p className="text-sm text-text-secondary mt-1.5">
-                Quick answers about spaced repetition intervals, supported platforms, and AI coaching.
-              </p>
-            </div>
+        {/* 5. Clean Editorial FAQ List */}
+        <section aria-labelledby="faq-heading" className="border-t border-line/70 py-14 sm:py-20">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
+            <h2
+              id="faq-heading"
+              className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-text"
+            >
+              Common questions
+            </h2>
 
-            <div className="space-y-3">
+            <div className="border-t border-line divide-y divide-line">
               {FAQS.map((faq) => (
-                <details
-                  key={faq.q}
-                  name="dsa-tracker-faq"
-                  className="group rounded-xl border border-line bg-surface px-5 py-4"
-                >
-                  <summary className="list-none cursor-pointer flex items-center justify-between gap-3 text-sm sm:text-base font-semibold text-text">
+                <details key={faq.q} name="dsa-tracker-faq" className="group py-4">
+                  <summary className="list-none cursor-pointer flex items-center justify-between gap-4 text-sm sm:text-base font-medium text-text hover:text-accent transition-colors">
                     <span>{faq.q}</span>
                     <ChevronDown
                       className="w-4 h-4 shrink-0 text-text-secondary transition-transform duration-200 group-open:rotate-180"
                       aria-hidden="true"
                     />
                   </summary>
-                  <p className="mt-3 text-xs sm:text-sm text-text-secondary leading-relaxed border-t border-line/60 pt-3">
+                  <p className="mt-2.5 text-xs sm:text-sm text-text-secondary leading-relaxed pr-6">
                     {faq.a}
                   </p>
                 </details>
@@ -321,16 +340,15 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* Crawl-friendly Semantic Footer */}
-      <footer className="border-t border-line bg-bg py-8">
+      {/* Clean Minimal Footer */}
+      <footer className="border-t border-line/80 bg-bg py-8">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-text-secondary">
-          <div>
-            <p className="font-semibold text-text">DSA Tracker</p>
-            <p className="mt-0.5">
-              Spaced repetition coding interview tracker for LeetCode, GeeksforGeeks, CodeChef &amp; HackerRank.
-            </p>
+          <div className="flex items-center gap-2.5">
+            <LogoMark size="xs" animated={false} />
+            <span className="font-semibold text-text">DSA Tracker</span>
+            <span className="hidden sm:inline">· Deliberate interview preparation</span>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-5">
             <Link to="/" className="hover:text-text transition-colors">
               Home
             </Link>

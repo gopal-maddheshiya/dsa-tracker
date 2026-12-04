@@ -34,7 +34,9 @@ async function testProblemsModule() {
   assert.strictEqual(typeof problemsApi.deleteProblem, 'function');
   assert.strictEqual(typeof problemsApi.createAttempt, 'function');
   assert.strictEqual(typeof problemsApi.getAttempts, 'function');
-  console.log('✓ All 8 problemsApi methods correctly defined');
+  assert.strictEqual(typeof problemsApi.getStarterSheets, 'function');
+  assert.strictEqual(typeof problemsApi.importStarterSheet, 'function');
+  console.log('✓ All 10 problemsApi methods correctly defined');
 
   // 2. Verify Platform Enum strictly matches specification
   const expectedPlatforms = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];

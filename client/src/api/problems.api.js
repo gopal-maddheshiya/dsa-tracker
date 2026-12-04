@@ -34,6 +34,21 @@ export const problemsApi = {
   },
 
   /**
+   * List curated starter problem packs (Blind 75, NeetCode, Striver)
+   */
+  getStarterSheets: () => {
+    return apiClient.get('/problems/sheets');
+  },
+
+  /**
+   * Idempotently import a curated starter sheet into the user's repository
+   * @param {string} sheetId
+   */
+  importStarterSheet: (sheetId) => {
+    return apiClient.post('/problems/import-sheet', { sheetId });
+  },
+
+  /**
    * Create a new problem
    * @param {Object} data
    * @param {string} data.title

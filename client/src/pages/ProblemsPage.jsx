@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, FolderPlus, SearchX, RotateCw, AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { Plus, FolderPlus, SearchX, RotateCw, AlertCircle, CheckCircle2, X, Layers } from 'lucide-react';
 import problemsApi from '../api/problems.api';
 import { useNotifications } from '../context/NotificationContext';
 import { useSmoothScroll } from '../components/common/SmoothScrollProvider';
@@ -12,6 +12,7 @@ import ProblemFormModal from '../components/problems/ProblemFormModal';
 import AttemptFormModal from '../components/problems/AttemptFormModal';
 import DeleteConfirmModal from '../components/problems/DeleteConfirmModal';
 import ViewLogModal from '../components/problems/ViewLogModal';
+import StarterSheetModal from '../components/problems/StarterSheetModal';
 import ProblemPagination from '../components/problems/ProblemPagination';
 
 /**
@@ -44,6 +45,8 @@ export default function ProblemsPage() {
 
   // Modals state
   const [isCreateOpen, setIsCreateOpen] = useState(() => searchParams.get('action') === 'add');
+  const [selectedSheetId, setSelectedSheetId] = useState(() => searchParams.get('sheet') || '');
+  const [isSheetsOpen, setIsSheetsOpen] = useState(() => Boolean(searchParams.get('sheet')));
   const [editingProblem, setEditingProblem] = useState(null);
   const [attemptingProblem, setAttemptingProblem] = useState(null);
   const [editingAttemptData, setEditingAttemptData] = useState(null);
@@ -64,6 +67,11 @@ export default function ProblemsPage() {
     setStatus(searchParams.get('status') || '');
     setDate(searchParams.get('date') || '');
     if (searchParams.get('action') === 'add') setIsCreateOpen(true);
+    const paramSheet = searchParams.get('sheet');
+    if (paramSheet) {
+      setSelectedSheetId(paramSheet);
+      setIsSheetsOpen(true);
+    }
   }, [searchParams]);
 
   // Synchronize browser URL query parameters when active filters change
@@ -341,6 +349,34 @@ export default function ProblemsPage() {
     setActionToast({ message: `Deleted "${deletedTitle}".` });
   };
 
+  const handleSheetImported = async (result) => {
+    await loadProblems();
+    refreshNotifications();
+    if (!result) return;
+    if (result.importedCount > 0) {
+      setActionToast({
+        message: `Imported ${result.importedCount} problems from ${result.sheetName}${
+          result.skippedCount > 0 ? ` (${result.skippedCount} already tracked)` : ''
+        }.`,
+      });
+    } else {
+      setActionToast({
+        message: `All ${result.totalInSheet} problems from ${result.sheetName} are already in your bank.`,
+      });
+    }
+  };
+
+  const handleCloseSheetsModal = () => {
+    setIsSheetsOpen(false);
+    setSelectedSheetId('');
+    if (searchParams.get('sheet')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('sheet');
+      lastSyncedParamsRef.current = next.toString();
+      setSearchParams(next, { replace: true });
+    }
+  };
+
   const hasAnyFilterActive = Boolean(
     search.trim() || difficulty || topic || status || date
   );
@@ -376,11 +412,26 @@ export default function ProblemsPage() {
 
             <button
               type="button"
+              onClick={() => {
+                setSelectedSheetId('');
+                setIsSheetsOpen(true);
+              }}
+              className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-text bg-surface-2 hover:bg-surface-hover border border-line rounded-xl transition-all active:scale-95 shadow-xs"
+              title="Import curated Blind 75, NeetCode & Striver starter sheets"
+            >
+              <Layers className="w-3.5 h-3.5 text-accent" />
+              <span className="hidden sm:inline">Starter sheets</span>
+              <span className="sm:hidden">Sheets</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsCreateOpen(true)}
-              className="h-9 inline-flex items-center gap-1.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl transition-all active:scale-95 shadow-xs"
+              className="h-9 inline-flex items-center gap-1.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold bg-accent hover:bg-accent-hover text-white rounded-xl transition-all active:scale-95 shadow-xs whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Add problem</span>
+              <span className="sm:hidden">Add</span>
+              <span className="hidden sm:inline">Add problem</span>
             </button>
           </div>
         </div>
@@ -560,14 +611,27 @@ export default function ProblemsPage() {
               solving, log repeated attempts, and track your mastery over time.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 h-9 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-lg transition-all duration-150 active:scale-95 shadow-xs"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add your first problem</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedSheetId('');
+                setIsSheetsOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 h-9 text-xs font-semibold bg-accent hover:bg-accent-hover text-white rounded-lg transition-all duration-150 active:scale-95 shadow-xs"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Import starter sheet</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 h-9 text-xs font-medium bg-surface-2 hover:bg-surface-hover text-text border border-line rounded-lg transition-all duration-150 active:scale-95 shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add your first problem</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -619,6 +683,13 @@ export default function ProblemsPage() {
         onClose={() => setDeletingProblem(null)}
         onConfirm={handleDeleteConfirm}
         problemTitle={deletingProblem?.title}
+      />
+
+      <StarterSheetModal
+        isOpen={isSheetsOpen}
+        initialSheetId={selectedSheetId}
+        onClose={handleCloseSheetsModal}
+        onImported={handleSheetImported}
       />
     </div>
   );

@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Problem = require('../models/Problem');
 const Attempt = require('../models/Attempt');
 const { extractProblemMetadata } = require('../services/metadataService');
+const { summarizeStarterSheets, getStarterSheetById } = require('../data/starterSheets');
 
 const VALID_PLATFORMS = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];
 const VALID_DIFFICULTIES = ['easy', 'medium', 'hard'];
@@ -527,6 +528,82 @@ const fetchProblemMetadata = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    List curated starter problem sheets
+ * @route   GET /api/problems/sheets
+ * @access  Private
+ */
+const getStarterSheets = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    data: {
+      sheets: summarizeStarterSheets(),
+    },
+  });
+};
+
+/**
+ * @desc    Idempotently import a curated starter sheet into the user's repository
+ * @route   POST /api/problems/import-sheet
+ * @access  Private
+ */
+const importStarterSheet = async (req, res, next) => {
+  try {
+    const { sheetId } = getBodyObject(req);
+    const sheet = getStarterSheetById(sheetId);
+
+    if (!sheet) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid starter sheet ID.',
+      });
+    }
+
+    const userId = req.user.userId;
+    const existing = await Problem.find({ userId }).select('title link').lean();
+
+    const normalizeText = (v) => String(v || '').trim().toLowerCase().replace(/\/+$/, '');
+    const existingTitles = new Set(existing.map((p) => normalizeText(p.title)));
+    const existingLinks = new Set(existing.map((p) => normalizeText(p.link)));
+
+    const docsToInsert = [];
+    for (const item of sheet.problems) {
+      const normTitle = normalizeText(item.title);
+      const normLink = normalizeText(item.link);
+      if (existingTitles.has(normTitle) || existingLinks.has(normLink)) {
+        continue;
+      }
+      existingTitles.add(normTitle);
+      existingLinks.add(normLink);
+      docsToInsert.push({
+        userId,
+        title: item.title,
+        platform: item.platform,
+        link: item.link,
+        topics: item.topics,
+        difficulty: item.difficulty,
+      });
+    }
+
+    if (docsToInsert.length > 0) {
+      await Problem.insertMany(docsToInsert);
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        sheetId: sheet.id,
+        sheetName: sheet.name,
+        importedCount: docsToInsert.length,
+        skippedCount: sheet.problems.length - docsToInsert.length,
+        totalInSheet: sheet.problems.length,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getProblems,
   createProblem,
@@ -534,4 +611,6 @@ module.exports = {
   updateProblem,
   deleteProblem,
   fetchProblemMetadata,
+  getStarterSheets,
+  importStarterSheet,
 };
