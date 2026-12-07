@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { toSafeExternalUrl } from '../utils/safeUrl';
+import { getPresetConfig } from '../lib/revisionPresets';
 import {
   ArrowLeft,
   ExternalLink,
@@ -147,13 +148,8 @@ export default function ProblemDetailPage() {
   // Spaced Repetition Cadence calculation synced with user's active reviewPreset
   const revisionInfo = useMemo(() => {
     if (!latestAttempt) return null;
-    const presetIntervals = {
-      aggressive: { struggled: 1, revisit_needed: 3, solved: 7 },
-      relaxed: { struggled: 3, revisit_needed: 7, solved: 21 },
-      balanced: { struggled: 2, revisit_needed: 5, solved: 14 },
-    };
-    const intervalMap = presetIntervals[user?.reviewPreset] || presetIntervals.balanced;
-    const intervalDays = intervalMap[latestAttempt.status] || 7;
+    const cfg = getPresetConfig(user?.reviewPreset);
+    const intervalDays = cfg[latestAttempt.status]?.intervalDays || 7;
     const attemptedTime = new Date(latestAttempt.attemptedAt).getTime();
     if (Number.isNaN(attemptedTime)) return null;
 

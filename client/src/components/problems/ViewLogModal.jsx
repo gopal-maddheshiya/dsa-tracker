@@ -83,30 +83,37 @@ export default function ViewLogModal({
   // Load all attempts for this problem when modal opens
   useEffect(() => {
     let cancelled = false;
-    if (isOpen && problem?.id) {
-      setLoading(true);
+    if (!isOpen || !problem?.id) {
+      setAttempts([]);
       setError(null);
       setSelectedAttemptIndex(0);
-
-      problemsApi
-        .getAttempts(problem.id)
-        .then((res) => {
-          if (cancelled) return;
-          if (res?.data?.attempts) {
-            setAttempts(res.data.attempts);
-          } else {
-            setAttempts([]);
-          }
-        })
-        .catch((err) => {
-          if (cancelled) return;
-          console.error('Failed to load attempts:', err);
-          setError('Unable to load attempt history.');
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
+      return undefined;
     }
+
+    setAttempts([]);
+    setLoading(true);
+    setError(null);
+    setSelectedAttemptIndex(0);
+
+    problemsApi
+      .getAttempts(problem.id)
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.data?.attempts) {
+          setAttempts(res.data.attempts);
+        } else {
+          setAttempts([]);
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Failed to load attempts:', err);
+        setError('Unable to load attempt history.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
     return () => {
       cancelled = true;
     };

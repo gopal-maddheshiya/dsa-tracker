@@ -99,7 +99,7 @@ export default function LandingPage() {
 
       {/* Minimal Header Navigation */}
       <header className="sticky top-0 z-30 border-b border-line/80 bg-bg/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-15 sm:h-16 flex items-center justify-between gap-2 sm:gap-4 py-2.5">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-[60px] sm:h-16 flex items-center justify-between gap-2 sm:gap-4 py-2.5">
           <Link to="/" className="inline-flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
             <LogoMark size="sm" animated={false} />
             <span className="font-display font-bold text-sm sm:text-base tracking-tight text-text whitespace-nowrap">

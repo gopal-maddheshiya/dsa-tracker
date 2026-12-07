@@ -1,12 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Code2, Info } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-
-const PRESET_INTERVALS = {
-  balanced: { struggled: 2, revisit: 5, solved: 14, label: 'Balanced Cadence' },
-  aggressive: { struggled: 1, revisit: 3, solved: 7, label: 'Interview Sprint' },
-  relaxed: { struggled: 3, revisit: 7, solved: 21, label: 'Relaxed Recall' },
-};
+import { getPresetConfig } from '../../lib/revisionPresets';
 
 /**
  * AlgorithmExplainer: Transparent technical disclosure detailing the Leitner
@@ -15,7 +10,17 @@ const PRESET_INTERVALS = {
 export default function AlgorithmExplainer() {
   const [isOpen, setIsOpen] = useState(false);
   const { user } = useAuth();
-  const preset = PRESET_INTERVALS[user?.reviewPreset] || PRESET_INTERVALS.balanced;
+  const cfg = getPresetConfig(user?.reviewPreset);
+  const preset = {
+    label: cfg.title,
+    struggled: cfg.struggled.intervalDays,
+    struggledWeight: cfg.struggled.struggleWeight,
+    revisit: cfg.revisit_needed.intervalDays,
+    revisitWeight: cfg.revisit_needed.struggleWeight,
+    solved: cfg.solved.intervalDays,
+    solvedWeight: cfg.solved.struggleWeight,
+  };
+  const fmtWeight = (w) => `+${Number(w).toFixed(Number.isInteger(w) ? 1 : 2)}`;
 
   return (
     <div className="rounded-xl sm:rounded-2xl specular-card overflow-hidden transition-colors">
@@ -86,7 +91,7 @@ export default function AlgorithmExplainer() {
                     </span>
                   </td>
                   <td className="py-2.5 pr-4 text-text font-medium">{preset.struggled} {preset.struggled === 1 ? 'day' : 'days'}</td>
-                  <td className="py-2.5 pr-4 text-text">+2.0</td>
+                  <td className="py-2.5 pr-4 text-text">{fmtWeight(preset.struggledWeight)}</td>
                   <td className="py-2.5 text-muted">Rapid recovery & reinforcement</td>
                 </tr>
                 <tr>
@@ -96,7 +101,7 @@ export default function AlgorithmExplainer() {
                     </span>
                   </td>
                   <td className="py-2.5 pr-4 text-text font-medium">{preset.revisit} days</td>
-                  <td className="py-2.5 pr-4 text-text">+1.0</td>
+                  <td className="py-2.5 pr-4 text-text">{fmtWeight(preset.revisitWeight)}</td>
                   <td className="py-2.5 text-muted">Intermediate rehearsal</td>
                 </tr>
                 <tr>
@@ -106,7 +111,7 @@ export default function AlgorithmExplainer() {
                     </span>
                   </td>
                   <td className="py-2.5 pr-4 text-text font-medium">{preset.solved} days</td>
-                  <td className="py-2.5 pr-4 text-text">+0.0</td>
+                  <td className="py-2.5 pr-4 text-text">{fmtWeight(preset.solvedWeight)}</td>
                   <td className="py-2.5 text-muted">Long-term maintenance</td>
                 </tr>
               </tbody>
@@ -122,7 +127,7 @@ export default function AlgorithmExplainer() {
                 </span>
                 <span className="text-text font-medium">{preset.struggled}d interval</span>
               </div>
-              <span className="text-muted text-[11px]">+2.0 weight</span>
+              <span className="text-muted text-[11px]">{fmtWeight(preset.struggledWeight)} weight</span>
             </div>
 
             <div className="p-2.5 rounded-lg bg-surface-2 border border-line flex items-center justify-between text-xs font-mono">
@@ -132,7 +137,7 @@ export default function AlgorithmExplainer() {
                 </span>
                 <span className="text-text font-medium">{preset.revisit}d interval</span>
               </div>
-              <span className="text-muted text-[11px]">+1.0 weight</span>
+              <span className="text-muted text-[11px]">{fmtWeight(preset.revisitWeight)} weight</span>
             </div>
 
             <div className="p-2.5 rounded-lg bg-surface-2 border border-line flex items-center justify-between text-xs font-mono">
@@ -142,7 +147,7 @@ export default function AlgorithmExplainer() {
                 </span>
                 <span className="text-text font-medium">{preset.solved}d interval</span>
               </div>
-              <span className="text-muted text-[11px]">+0.0 weight</span>
+              <span className="text-muted text-[11px]">{fmtWeight(preset.solvedWeight)} weight</span>
             </div>
           </div>
 

@@ -24,11 +24,12 @@ import { useTheme } from '../context/ThemeContext';
 import { useNotifications } from '../context/NotificationContext';
 import problemsApi from '../api/problems.api';
 import { animateStaggerReveal } from '../lib/motion.js';
+import { REVISION_PRESETS } from '../lib/revisionPresets.js';
 
 export default function SettingsPage() {
   const { user, updateProfile, logout } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { devicePermission, requestDevicePermission, sendTestDeviceNotification } = useNotifications();
+  const { devicePermission, requestDevicePermission, sendTestDeviceNotification, refreshNotifications } = useNotifications();
 
   // Algorithm / Practice Goal States
   const [dailyGoal, setDailyGoal] = useState(user?.dailyGoal || 2);
@@ -93,6 +94,7 @@ export default function SettingsPage() {
         dailyGoal: Number(dailyGoal),
         reviewPreset,
       });
+      refreshNotifications?.();
       setAlgoFeedback({ type: 'success', message: 'Preferences updated successfully!' });
       if (algoTimerRef.current) clearTimeout(algoTimerRef.current);
       algoTimerRef.current = setTimeout(() => setAlgoFeedback({ type: '', message: '' }), 4000);
@@ -421,21 +423,9 @@ export default function SettingsPage() {
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
-                {
-                  id: 'balanced',
-                  title: 'Balanced Cadence',
-                  desc: 'Standard intervals: Struggled 2d · Revisit 5d · Solved 14d. Ideal for steady long-term recall.',
-                },
-                {
-                  id: 'aggressive',
-                  title: 'Interview Sprint',
-                  desc: 'Accelerated intervals: Struggled 1d · Revisit 3d · Solved 7d. High intensity for upcoming rounds.',
-                },
-                {
-                  id: 'relaxed',
-                  title: 'Relaxed Recall',
-                  desc: 'Gentle intervals: Struggled 3d · Revisit 7d · Solved 21d. Low pressure for casual practice.',
-                },
+                REVISION_PRESETS.balanced,
+                REVISION_PRESETS.aggressive,
+                REVISION_PRESETS.relaxed,
               ].map((p) => (
                 <button
                   key={p.id}
@@ -457,7 +447,7 @@ export default function SettingsPage() {
                       <span className="w-2 h-2 rounded-full bg-accent" />
                     )}
                   </div>
-                  <p className="text-[11px] text-text-secondary leading-relaxed">{p.desc}</p>
+                  <p className="text-[11px] text-text-secondary leading-relaxed">{p.description}</p>
                 </button>
               ))}
             </div>

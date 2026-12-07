@@ -40,6 +40,7 @@ export default function JavaCodeEditor({
 }) {
   const [pendingConfirm, setPendingConfirm] = useState(null);
   const [activeLine, setActiveLine] = useState(1);
+  const [activeCol, setActiveCol] = useState(1);
   const [isExpanded, setIsExpanded] = useState(false);
   const [canScrollVertically, setCanScrollVertically] = useState(false);
 
@@ -105,13 +106,28 @@ export default function JavaCodeEditor({
     }
   };
 
-  // Track active line from cursor position
+  // Close fullscreen mode safely on Escape without dismissing enclosing modal
+  useEffect(() => {
+    if (!isExpanded || typeof window === 'undefined') return undefined;
+    const onEscape = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
+  }, [isExpanded]);
+
+  // Track active line & column from cursor position
   const updateActiveLine = () => {
     if (!textareaRef.current) return;
     const { selectionStart, value: text } = textareaRef.current;
     const textBeforeCursor = text.substring(0, selectionStart);
-    const lineNum = textBeforeCursor.split('\n').length;
-    setActiveLine(lineNum);
+    const linesBefore = textBeforeCursor.split('\n');
+    setActiveLine(linesBefore.length);
+    setActiveCol((linesBefore[linesBefore.length - 1]?.length || 0) + 1);
   };
 
   // Keyboard ergonomics: Tab indentation, auto-indent on Enter
@@ -128,21 +144,24 @@ export default function JavaCodeEditor({
       const tabSpaces = '    '; // 4 spaces for standard Java style
 
       if (e.shiftKey) {
-        // Shift + Tab: unindent current line
+        // Shift + Tab: unindent current line up to 4 leading spaces regardless of cursor column
         const lastNewLine = currentVal.lastIndexOf('\n', selectionStart - 1);
         const lineStart = lastNewLine === -1 ? 0 : lastNewLine + 1;
-        const lineContent = currentVal.substring(lineStart, selectionStart);
+        const lineAfterStart = currentVal.substring(lineStart);
+        const leadingMatch = lineAfterStart.match(/^ {1,4}/);
 
-        if (lineContent.startsWith(tabSpaces)) {
+        if (leadingMatch) {
+          const removeLen = leadingMatch[0].length;
           const nextVal =
             currentVal.substring(0, lineStart) +
-            currentVal.substring(lineStart + tabSpaces.length);
+            currentVal.substring(lineStart + removeLen);
           onChange && onChange(nextVal);
           setTimeout(() => {
-            textarea.selectionStart = textarea.selectionEnd = Math.max(
-              lineStart,
-              selectionStart - tabSpaces.length
-            );
+            const nextStart = Math.max(lineStart, selectionStart - removeLen);
+            const nextEnd = Math.max(nextStart, selectionEnd - removeLen);
+            textarea.selectionStart = nextStart;
+            textarea.selectionEnd = nextEnd;
+            updateActiveLine();
           }, 0);
         }
       } else {
@@ -434,9 +453,9 @@ export default function JavaCodeEditor({
       <div
         className="relative flex overflow-hidden font-mono text-xs"
         style={{
-          height: isExpanded ? 'calc(100dvh - 140px)' : `${computedHeightPx}px`,
-          minHeight: isExpanded ? 'calc(100dvh - 140px)' : minHeight,
-          maxHeight: isExpanded ? 'calc(100dvh - 140px)' : maxHeight,
+          height: isExpanded ? 'calc(100dvh - 180px)' : `${computedHeightPx}px`,
+          minHeight: isExpanded ? 'calc(100dvh - 180px)' : minHeight,
+          maxHeight: isExpanded ? 'calc(100dvh - 180px)' : maxHeight,
         }}
       >
         {/* Line Numbers Gutter */}
@@ -532,7 +551,7 @@ export default function JavaCodeEditor({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span>Ln {activeLine}, Col 1</span>
+          <span>Ln {activeLine}, Col {activeCol}</span>
         </div>
       </div>
     </div>

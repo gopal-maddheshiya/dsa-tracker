@@ -186,7 +186,7 @@ export default function AppLayout() {
   ];
 
   return (
-    <div className="min-h-screen bg-bg text-text flex font-sans antialiased selection:bg-accent/25 selection:text-white relative">
+    <div className="min-h-screen bg-bg text-text flex font-sans antialiased selection:bg-accent/25 selection:text-text relative">
       {/* Atmospheric Minimal Zenith Aura (Understated clean tint, zero brown haze) */}
       <div
         aria-hidden="true"
@@ -341,7 +341,7 @@ export default function AppLayout() {
             {/* Dedicated backdrop glass layer avoids creating a fixed-position containing block on <header> */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-surface/92 dark:bg-[#12141a]/90 backdrop-blur-xl backdrop-saturate-150 border border-line dark:border-white/[0.08] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.45)]"
+              className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-surface/95 dark:bg-[#12141a]/90 backdrop-blur-xl backdrop-saturate-150 border border-line dark:border-white/[0.08] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.45)]"
             />
 
             {/* Mobile Top Navbar: Brand Left, Notifications / Search / Theme Right */}

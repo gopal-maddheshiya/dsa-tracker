@@ -377,6 +377,8 @@ const getRevisionQueue = async (req, res, next) => {
       {
         $project: {
           title: 1,
+          platform: 1,
+          link: 1,
           difficulty: 1,
           topics: 1,
           latestAttempt: { $arrayElemAt: ['$latestAttemptArray', 0] },
@@ -403,6 +405,8 @@ const getRevisionQueue = async (req, res, next) => {
       return {
         id: p._id.toString(),
         title: p.title,
+        platform: p.platform || 'other',
+        link: p.link || '',
         difficulty: p.difficulty,
         topics: p.topics,
         latestStatus: latest.status,
@@ -427,8 +431,11 @@ const getRevisionQueue = async (req, res, next) => {
       return a.title.localeCompare(b.title);
     });
 
-    // Return top 20 recommendations
-    const topQueue = queue.slice(0, 20);
+    // Respect optional ?limit= query param (default 20, capped at 100)
+    const rawLimit = Number(req.query?.limit);
+    const maxItems =
+      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 20;
+    const topQueue = queue.slice(0, maxItems);
 
     return res.status(200).json({
       success: true,
@@ -469,37 +476,53 @@ async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezon
   const problemMap = new Map();
   problems.forEach((p) => problemMap.set(p._id.toString(), p));
 
-  // 2. Fetch attempts in scope
-  const attempts = await Attempt.find({ userId, ...dateMatch }).sort({ attemptedAt: 1 }).lean();
+  // 2. Fetch attempts in scope with deterministic tie-breaker
+  const attempts = await Attempt.find({ userId, ...dateMatch }).sort({ attemptedAt: 1, _id: 1 }).lean();
 
-  // 3. Time-to-solve stats
-  const attemptsWithTime = attempts.filter((a) => typeof a.timeTakenMinutes === 'number' && a.timeTakenMinutes > 0);
-  const totalTimeMinutes = attemptsWithTime.reduce((sum, a) => sum + a.timeTakenMinutes, 0);
-  const avgTimeMinutes = attemptsWithTime.length > 0 ? Math.round(totalTimeMinutes / attemptsWithTime.length) : 0;
+  // 3. Time-to-solve stats (consistently computed on solved attempts)
+  const solvedAttemptsWithTime = attempts.filter(
+    (a) => a.status === 'solved' && typeof a.timeTakenMinutes === 'number' && a.timeTakenMinutes >= 0
+  );
+  const allTimedMinutes = attempts
+    .filter((a) => typeof a.timeTakenMinutes === 'number' && a.timeTakenMinutes >= 0)
+    .reduce((sum, a) => sum + a.timeTakenMinutes, 0);
+  const solvedTimeTotal = solvedAttemptsWithTime.reduce((sum, a) => sum + a.timeTakenMinutes, 0);
+  const avgTimeMinutes =
+    solvedAttemptsWithTime.length > 0 ? Math.round(solvedTimeTotal / solvedAttemptsWithTime.length) : 0;
 
-  // Time & solved breakdown by difficulty
+  // Time & solved breakdown by difficulty (uses latest status per problem in scope)
   const diffTimeMap = { easy: [], medium: [], hard: [] };
   const diffTracked = { easy: 0, medium: 0, hard: 0 };
   const diffSolvedIds = { easy: new Set(), medium: new Set(), hard: new Set() };
-  problems.forEach((p) => {
+
+  const scopedProblemsList =
+    scope === 'all'
+      ? problems
+      : problems.filter((p) => attempts.some((a) => a.problemId?.toString() === p._id.toString()));
+
+  scopedProblemsList.forEach((p) => {
     const d = (p.difficulty || '').toLowerCase();
     if (d in diffTracked) diffTracked[d] += 1;
   });
 
-  const solvedWithTime = attemptsWithTime.filter((a) => a.status === 'solved');
-  solvedWithTime.forEach((a) => {
+  const latestStatusByProblem = new Map();
+  attempts.forEach((a) => {
+    const pid = a.problemId?.toString();
+    if (pid) latestStatusByProblem.set(pid, a.status);
+  });
+
+  solvedAttemptsWithTime.forEach((a) => {
     const p = problemMap.get(a.problemId?.toString());
     if (p && p.difficulty && diffTimeMap[p.difficulty.toLowerCase()]) {
       diffTimeMap[p.difficulty.toLowerCase()].push(a.timeTakenMinutes);
     }
   });
 
-  attempts.forEach((a) => {
-    if (a.status !== 'solved') return;
-    const pid = a.problemId?.toString();
+  latestStatusByProblem.forEach((latestStat, pid) => {
+    if (latestStat !== 'solved') return;
     const p = problemMap.get(pid);
     const d = (p?.difficulty || '').toLowerCase();
-    if (pid && d in diffSolvedIds) {
+    if (d in diffSolvedIds) {
       diffSolvedIds[d].add(pid);
     }
   });
@@ -510,7 +533,10 @@ async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezon
     hard: diffTimeMap.hard.length > 0 ? Math.round(diffTimeMap.hard.reduce((s, v) => s + v, 0) / diffTimeMap.hard.length) : 0,
   };
 
-  const fastestSolveMinutes = solvedWithTime.length > 0 ? Math.min(...solvedWithTime.map((a) => a.timeTakenMinutes)) : null;
+  const fastestSolveMinutes =
+    solvedAttemptsWithTime.length > 0
+      ? Math.min(...solvedAttemptsWithTime.map((a) => a.timeTakenMinutes))
+      : null;
 
   const difficultyBreakdown = {
     Easy: {
@@ -636,7 +662,7 @@ async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezon
   const retentionRatePct =
     repeatAttemptsTotal > 0
       ? Math.round((repeatAttemptsSolved / repeatAttemptsTotal) * 100)
-      : firstTryAccuracyPct;
+      : null;
 
   // 6. Day of week productivity rhythm (scoped to selected time range in user timezone)
   const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -729,14 +755,20 @@ async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezon
     }
   }
 
-  // 7. Topic Mastery Matrix (distinct solved problems vs distinct tracked problems)
+  // 7. Topic Mastery Matrix (case-insensitive topic grouping + latest status in scope)
   const topicStatsMap = new Map();
   problems.forEach((p) => {
+    const pid = p._id?.toString();
     if (Array.isArray(p.topics)) {
-      p.topics.forEach((t) => {
-        if (!topicStatsMap.has(t)) {
-          topicStatsMap.set(t, {
-            topic: t,
+      const seenInProblem = new Set();
+      p.topics.forEach((rawTopic) => {
+        const cleanTopic = String(rawTopic || '').trim();
+        const key = cleanTopic.toLowerCase();
+        if (!key || seenInProblem.has(key)) return;
+        seenInProblem.add(key);
+        if (!topicStatsMap.has(key)) {
+          topicStatsMap.set(key, {
+            topic: cleanTopic,
             problemCount: 0,
             totalAttempts: 0,
             solvedAttempts: 0,
@@ -744,7 +776,10 @@ async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezon
             times: [],
           });
         }
-        topicStatsMap.get(t).problemCount += 1;
+        topicStatsMap.get(key).problemCount += 1;
+        if (pid && latestStatusByProblem.get(pid) === 'solved') {
+          topicStatsMap.get(key).solvedProblemIds.add(pid);
+        }
       });
     }
   });
@@ -753,15 +788,20 @@ async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezon
     const pid = a.problemId?.toString();
     const p = problemMap.get(pid);
     if (p && Array.isArray(p.topics)) {
-      p.topics.forEach((t) => {
-        const stat = topicStatsMap.get(t);
+      const seenInProblem = new Set();
+      p.topics.forEach((rawTopic) => {
+        const key = String(rawTopic || '').trim().toLowerCase();
+        if (!key || seenInProblem.has(key)) return;
+        seenInProblem.add(key);
+        const stat = topicStatsMap.get(key);
         if (stat) {
           stat.totalAttempts += 1;
           if (a.status === 'solved') {
             stat.solvedAttempts += 1;
-            if (pid) stat.solvedProblemIds.add(pid);
           }
-          if (a.timeTakenMinutes > 0) stat.times.push(a.timeTakenMinutes);
+          if (typeof a.timeTakenMinutes === 'number' && a.timeTakenMinutes >= 0) {
+            stat.times.push(a.timeTakenMinutes);
+          }
         }
       });
     }
@@ -797,9 +837,9 @@ async function computeAdvancedAnalyticsData({ userId, scope = 'all', userTimezon
     timeStats: {
       avgTimeMinutes,
       avgSolveTimeMinutes: avgTimeMinutes,
-      totalTimeMinutes,
-      totalMinutes: totalTimeMinutes,
-      totalHours: (totalTimeMinutes / 60).toFixed(1),
+      totalTimeMinutes: allTimedMinutes,
+      totalMinutes: allTimedMinutes,
+      totalHours: (allTimedMinutes / 60).toFixed(1),
       avgTimeByDifficulty,
       timeByDifficulty: {
         Easy: avgTimeByDifficulty.easy,
@@ -910,7 +950,7 @@ const getAiInsights = async (req, res, next) => {
             let: { pId: '$_id', uId: '$userId' },
             pipeline: [
               { $match: { $expr: { $and: [{ $eq: ['$problemId', '$$pId'] }, { $eq: ['$userId', '$$uId'] }] } } },
-              { $sort: { attemptedAt: -1 } },
+              { $sort: { attemptedAt: -1, _id: -1 } },
               { $limit: 1 },
             ],
             as: 'latestAttempt',

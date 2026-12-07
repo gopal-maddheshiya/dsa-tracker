@@ -72,8 +72,10 @@ export default function ProfilePage() {
   // Practice telemetry snapshot
   const [stats, setStats] = useState({
     solvedProblemsCount: 0,
+    totalSolved: 0,
     totalAttempted: 0,
     totalProblems: 0,
+    difficultyMix: '',
     currentStreak: 0,
     totalHours: '0.0',
     loading: true,
@@ -95,16 +97,29 @@ export default function ProfilePage() {
 
       const sum = sumRes.status === 'fulfilled' ? sumRes.value.data : null;
       const adv = advRes.status === 'fulfilled' ? advRes.value.data : null;
-      const bothFailed = sumRes.status === 'rejected' && advRes.status === 'rejected';
+      const anyFailed = sumRes.status === 'rejected' || advRes.status === 'rejected';
+
+      const counts = { easy: 0, medium: 0, hard: 0 };
+      if (Array.isArray(sum?.difficultyBreakdown)) {
+        sum.difficultyBreakdown.forEach((b) => {
+          const key = (b.difficulty || '').toLowerCase();
+          if (key in counts) counts[key] = Number(b.count) || 0;
+        });
+      }
+      const totalProblems = sum?.totalProblems || 0;
+      const difficultyMix =
+        totalProblems > 0 ? `${counts.easy}E · ${counts.medium}M · ${counts.hard}H` : '';
 
       setStats({
         solvedProblemsCount: sum?.solvedProblemsCount ?? sum?.totalSolved ?? 0,
+        totalSolved: sum?.totalSolved ?? 0,
         totalAttempted: sum?.totalAttempted || 0,
-        totalProblems: sum?.totalProblems || 0,
+        totalProblems,
+        difficultyMix,
         currentStreak: adv?.rhythmMetrics?.currentStreak || 0,
         totalHours: adv?.timeStats?.totalHours || '0.0',
         loading: false,
-        error: bothFailed ? 'Unable to load practice telemetry right now.' : '',
+        error: anyFailed ? 'Some practice telemetry could not be loaded.' : '',
       });
     } catch {
       setStats((s) => ({
@@ -133,8 +148,10 @@ export default function ProfilePage() {
   }, [user]);
 
   useEffect(() => {
-    resetFormFromUser();
-  }, [resetFormFromUser]);
+    if (!isEditing) {
+      resetFormFromUser();
+    }
+  }, [resetFormFromUser, isEditing]);
 
   const handleToggleEdit = () => {
     if (isEditing) {
@@ -218,20 +235,41 @@ export default function ProfilePage() {
       const res = await problemsApi.syncProfiles({ force: true });
       const data = res?.data || {};
       const added = data.syncedAttemptsCount || 0;
-      const msg =
-        added > 0
-          ? `Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} after connection.`
-          : 'All caught up — no new LeetCode/Codeforces solves since connection.';
-      setFeedback({ type: 'success', message: msg });
+      const platformErrors = ['leetcode', 'codeforces']
+        .map((key) => ({
+          name: key === 'leetcode' ? 'LeetCode' : 'Codeforces',
+          info: data.platforms?.[key],
+        }))
+        .filter((item) => item.info?.status === 'error');
+
+      if (platformErrors.length > 0 && added === 0) {
+        setFeedback({
+          type: 'error',
+          message: platformErrors
+            .map((e) => `${e.name}: ${e.info?.error || 'Unable to sync profile.'}`)
+            .join(' · '),
+        });
+      } else if (platformErrors.length > 0) {
+        setFeedback({
+          type: 'error',
+          message: `Logged ${added} new ${added === 1 ? 'solve' : 'solves'}, but ${platformErrors.map((e) => e.name).join(' & ')} returned an error.`,
+        });
+      } else {
+        const msg =
+          added > 0
+            ? `Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} after connection.`
+            : 'All caught up — no new LeetCode/Codeforces solves since connection.';
+        setFeedback({ type: 'success', message: msg });
+      }
       if (added > 0) {
         await loadStats();
       }
       if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-      feedbackTimerRef.current = setTimeout(() => setFeedback({ type: '', message: '' }), 4500);
+      feedbackTimerRef.current = setTimeout(() => setFeedback({ type: '', message: '' }), 5500);
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err?.response?.data?.message || err?.message || 'Unable to sync connected profiles.',
+        message: err?.message || 'Unable to sync connected profiles.',
       });
     } finally {
       setSyncing(false);
@@ -249,6 +287,8 @@ export default function ProfilePage() {
 
   const lcConnectedSince = formatSyncDate(user?.profileSync?.leetcode?.connectedAt);
   const cfConnectedSince = formatSyncDate(user?.profileSync?.codeforces?.connectedAt);
+  const lcSyncError = user?.profileSync?.leetcode?.lastError || '';
+  const cfSyncError = user?.profileSync?.codeforces?.lastError || '';
 
   const platformProfiles = [
     {
@@ -258,7 +298,8 @@ export default function ProfilePage() {
       handle: cleanLc,
       url: cleanLc ? `https://leetcode.com/u/${encodeURIComponent(cleanLc)}` : '',
       tone: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
-      syncBadge: cleanLc ? 'Auto-sync active' : null,
+      syncBadge: cleanLc ? (lcSyncError ? 'Sync issue' : 'Auto-sync active') : null,
+      syncError: lcSyncError,
       subMeta: cleanLc && lcConnectedSince ? `New solves after ${lcConnectedSince}` : null,
     },
     {
@@ -268,7 +309,8 @@ export default function ProfilePage() {
       handle: cleanCf,
       url: cleanCf ? `https://codeforces.com/profile/${encodeURIComponent(cleanCf)}` : '',
       tone: 'text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
-      syncBadge: cleanCf ? 'Auto-sync active' : null,
+      syncBadge: cleanCf ? (cfSyncError ? 'Sync issue' : 'Auto-sync active') : null,
+      syncError: cfSyncError,
       subMeta: cleanCf && cfConnectedSince ? `New solves after ${cfConnectedSince}` : null,
     },
     {
@@ -385,10 +427,19 @@ export default function ProfilePage() {
       {stats.error && (
         <div
           role="alert"
-          className="p-3 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center gap-2.5 text-xs"
+          className="p-3 rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-between gap-2.5 text-xs"
         >
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{stats.error}</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{stats.error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={loadStats}
+            className="px-2.5 py-1 rounded-lg bg-surface border border-amber-500/30 text-[11px] font-mono font-medium hover:bg-surface-2 transition-colors shrink-0 cursor-pointer"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -738,6 +789,14 @@ export default function ProfilePage() {
                         Auto-sync
                       </span>
                     )}
+                    {p.syncBadge === 'Sync issue' && (
+                      <span
+                        title={p.syncError || 'Sync failed — click Sync New Solves to retry'}
+                        className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25 leading-none"
+                      >
+                        Sync issue
+                      </span>
+                    )}
                   </div>
                   <span className="text-[11px] font-mono text-text-secondary truncate block">
                     {p.handle ? `@${p.handle}` : 'Not linked'}
@@ -786,6 +845,11 @@ export default function ProfilePage() {
           solvedCount: stats.solvedProblemsCount,
           totalProblems: stats.totalProblems,
           totalAttempted: stats.totalAttempted,
+          accuracy:
+            stats.totalAttempted > 0
+              ? Math.round((stats.totalSolved / stats.totalAttempted) * 100)
+              : null,
+          difficultyMix: stats.difficultyMix,
           streak: stats.currentStreak,
           totalHours: stats.totalHours,
         }}

@@ -35,6 +35,9 @@ export default function ProblemFormModal({
   const [metaSuccessMsg, setMetaSuccessMsg] = useState(null);
   const [metaErrorMsg, setMetaErrorMsg] = useState(null);
   const metaTimerRef = useRef(null);
+  const metaFetchSeqRef = useRef(0);
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
   const dialogRef = useRef(null);
 
   useFocusTrap(dialogRef, isOpen);
@@ -71,6 +74,7 @@ export default function ProblemFormModal({
     setMetaSuccessMsg(null);
     setMetaErrorMsg(null);
     setFetchingMeta(false);
+    metaFetchSeqRef.current += 1;
     if (isOpen) {
       return animateDialogEntrance(dialogRef.current);
     }
@@ -218,12 +222,14 @@ export default function ProblemFormModal({
       return;
     }
 
+    const fetchSeq = ++metaFetchSeqRef.current;
     setFetchingMeta(true);
     setMetaSuccessMsg(null);
     setMetaErrorMsg(null);
 
     try {
       const res = await problemsApi.fetchMetadata(target);
+      if (!isOpenRef.current || fetchSeq !== metaFetchSeqRef.current) return;
       const data = res?.data?.data || res?.data;
       if (data) {
         setFormData((prev) => ({
@@ -251,18 +257,22 @@ export default function ProblemFormModal({
         metaTimerRef.current = setTimeout(() => setMetaSuccessMsg(null), 5000);
       }
     } catch (err) {
+      if (!isOpenRef.current || fetchSeq !== metaFetchSeqRef.current) return;
       const msg = err.response?.data?.message || err.message || 'Could not fetch problem details.';
       setMetaErrorMsg(`Could not auto-fetch: ${msg} You can still enter details manually below.`);
       if (metaTimerRef.current) clearTimeout(metaTimerRef.current);
       metaTimerRef.current = setTimeout(() => setMetaErrorMsg(null), 7000);
     } finally {
-      setFetchingMeta(false);
+      if (fetchSeq === metaFetchSeqRef.current) {
+        setFetchingMeta(false);
+      }
     }
   };
 
   const handleUrlPaste = (e) => {
     const pastedText = e.clipboardData?.getData('text');
     if (pastedText && /^https?:\/\/.+/i.test(pastedText.trim())) {
+      e.preventDefault();
       const cleanUrl = pastedText.trim();
       handleUrlChange(cleanUrl);
       handleFetchMetadata(cleanUrl);
@@ -328,8 +338,9 @@ export default function ProblemFormModal({
           </button>
         </div>
 
-        {/* Form Body with Scroll */}
-        <form onSubmit={handleSubmit} noValidate data-lenis-prevent="true" className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0">
+        {/* Form Body + Pinned Footer */}
+        <form onSubmit={handleSubmit} noValidate data-lenis-prevent="true" className="flex-1 min-h-0 flex flex-col">
+          <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain touch-pan-y flex-1 min-h-0">
           <FormAlert message={error} />
 
           {/* Reference Link (First for smart auto-fill when adding) */}
@@ -526,9 +537,10 @@ export default function ProblemFormModal({
               })}
             </div>
           </div>
+          </div>
 
-          {/* Action Footer */}
-          <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-line mt-6 shrink-0">
+          {/* Pinned Action Footer */}
+          <div className="flex items-center justify-end gap-2.5 px-4 sm:px-5 py-3.5 border-t border-line bg-surface shrink-0">
             <button
               type="button"
               onClick={onClose}

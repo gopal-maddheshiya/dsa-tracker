@@ -104,6 +104,18 @@ export default function AiCoachCard({
         </div>
       ) : insights ? (
         <div className="space-y-4">
+          {error && (
+            <div className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-xs text-amber-700 dark:text-amber-400">
+              <span>{error} Showing previous coaching brief.</span>
+              <button
+                type="button"
+                onClick={() => onRefresh?.()}
+                className="font-mono underline hover:text-text shrink-0 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {/* Plain-English Verdict */}
           <p className="text-xs sm:text-[13px] text-text leading-relaxed bg-surface-2/55 border border-line/80 rounded-xl px-3.5 py-3">
             {insights.verdict}

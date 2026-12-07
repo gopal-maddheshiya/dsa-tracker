@@ -114,17 +114,24 @@ export function NotificationProvider({ children }) {
 
       const items = [];
       const todayStr = getLocalDateString();
+      const allFailed =
+        queueRes.status === 'rejected' &&
+        topicsRes.status === 'rejected' &&
+        heatmapRes.status === 'rejected';
 
-      // 1. Spaced Repetition Due & Overdue Items
+      // 1. Spaced Repetition Due & Overdue Items (cycle-scoped IDs so future attempts re-notify)
       if (queueRes.status === 'fulfilled' && Array.isArray(queueRes.value?.data?.queue)) {
         const queue = queueRes.value.data.queue;
 
         queue.forEach((problem) => {
           const isOverdue = problem.daysSinceLastAttempt > problem.intervalDays;
           const isDue = problem.daysSinceLastAttempt >= problem.intervalDays;
+          const cycleTag = problem.lastAttemptedAt
+            ? String(problem.lastAttemptedAt).slice(0, 10)
+            : 'init';
 
           if (isOverdue) {
-            const notifId = `rev-overdue-${problem.id}`;
+            const notifId = `rev-overdue-${problem.id}-${cycleTag}`;
             if (!dismissedSet.has(notifId)) {
               const overdueDays = Math.max(
                 0.1,
@@ -146,7 +153,7 @@ export function NotificationProvider({ children }) {
               });
             }
           } else if (isDue) {
-            const notifId = `rev-due-${problem.id}`;
+            const notifId = `rev-due-${problem.id}-${cycleTag}`;
             if (!dismissedSet.has(notifId)) {
               items.push({
                 id: notifId,
@@ -174,7 +181,7 @@ export function NotificationProvider({ children }) {
         );
 
         if (highestStruggleTopic) {
-          const notifId = `topic-friction-${highestStruggleTopic.topic.toLowerCase().replace(/\s+/g, '-')}`;
+          const notifId = `topic-friction-${highestStruggleTopic.topic.toLowerCase().replace(/\s+/g, '-')}-n${highestStruggleTopic.struggledCount}`;
           if (!dismissedSet.has(notifId)) {
             items.push({
               id: notifId,
@@ -193,20 +200,26 @@ export function NotificationProvider({ children }) {
         }
       }
 
-      // 3. Daily Practice Goal & Streak Status
+      // 3. Daily Practice Goal & Streak Status (honors user.dailyGoal)
       if (heatmapRes.status === 'fulfilled' && Array.isArray(heatmapRes.value?.data?.heatmap)) {
         const heatmap = heatmapRes.value.data.heatmap;
         const todayAttempt = heatmap.find((item) => item.date === todayStr);
+        const todayCount = todayAttempt?.count || 0;
+        const targetGoal = Math.max(1, Number(user?.dailyGoal) || 2);
 
-        const notifId = `daily-goal-${todayStr}`;
-        if (!dismissedSet.has(notifId)) {
-          if (!todayAttempt || todayAttempt.count === 0) {
+        if (todayCount < targetGoal) {
+          const remaining = targetGoal - todayCount;
+          const notifId = `daily-goal-pending-${todayStr}`;
+          if (!dismissedSet.has(notifId)) {
             items.push({
               id: notifId,
               category: 'daily',
               urgency: 'low',
               title: 'Daily Practice Goal',
-              message: 'No practice attempts logged today yet. Solve 1 problem to keep your momentum high!',
+              message:
+                todayCount === 0
+                  ? `No practice attempts logged today yet. Log ${targetGoal} ${targetGoal === 1 ? 'problem' : 'problems'} to hit your daily target!`
+                  : `${todayCount}/${targetGoal} attempts logged today — ${remaining} more to complete your daily goal!`,
               timestamp: new Date().toISOString(),
               timeLabel: 'Today',
               badge: 'GOAL',
@@ -214,13 +227,16 @@ export function NotificationProvider({ children }) {
               actionUrl: '/problems',
               read: readSet.has(notifId),
             });
-          } else {
+          }
+        } else {
+          const notifId = `daily-goal-met-${todayStr}`;
+          if (!dismissedSet.has(notifId)) {
             items.push({
               id: notifId,
               category: 'daily',
               urgency: 'low',
-              title: 'Daily Momentum Maintained',
-              message: `Great consistency! You've logged ${todayAttempt.count} attempt(s) today. Your practice rhythm is active.`,
+              title: 'Daily Goal Completed',
+              message: `Great consistency! You've logged ${todayCount} attempt(s) today and hit your ${targetGoal}-problem goal.`,
               timestamp: new Date().toISOString(),
               timeLabel: 'Today',
               badge: 'STREAK',
@@ -232,8 +248,22 @@ export function NotificationProvider({ children }) {
         }
       }
 
-      // 4. Default System Welcome / Algorithmic Status (if list is sparse)
-      if (items.length === 0) {
+      // 4. System Sync Status (warning if all endpoints failed, otherwise healthy welcome state)
+      if (allFailed) {
+        items.push({
+          id: 'system-sync-error',
+          category: 'system',
+          urgency: 'medium',
+          title: 'Could Not Refresh Telemetry',
+          message: 'Unable to reach analytics server right now. Check your connection and try again.',
+          timestamp: new Date().toISOString(),
+          timeLabel: 'Offline',
+          badge: 'SYNC ISSUE',
+          actionLabel: 'Open Dashboard',
+          actionUrl: '/dashboard',
+          read: false,
+        });
+      } else if (items.length === 0) {
         const notifId = 'system-engine-ready';
         if (!dismissedSet.has(notifId)) {
           items.push({
@@ -285,7 +315,7 @@ export function NotificationProvider({ children }) {
         setLoading(false);
       }
     }
-  }, [isAuthenticated, loadSavedState, deviceAlertDateKey]);
+  }, [isAuthenticated, user?.dailyGoal, user?.reviewPreset, loadSavedState, deviceAlertDateKey]);
 
   // Initial fetch and window focus refresh with 30s throttling
   const lastFocusFetchRef = useRef(Date.now());

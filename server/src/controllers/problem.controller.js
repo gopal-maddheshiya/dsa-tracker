@@ -99,7 +99,6 @@ const getProblems = async (req, res, next) => {
           pipeline: [
             { $match: { $expr: { $eq: ['$problemId', '$$pId'] } } },
             { $sort: { attemptedAt: -1, _id: -1 } },
-            { $limit: 1 },
             {
               $project: {
                 _id: 0,
@@ -113,25 +112,35 @@ const getProblems = async (req, res, next) => {
               },
             },
           ],
-          as: 'latestAttemptArray',
+          as: 'attemptsArray',
         },
       },
       {
         $addFields: {
+          attemptCount: { $size: '$attemptsArray' },
           latestAttempt: {
-            $ifNull: [{ $arrayElemAt: ['$latestAttemptArray', 0] }, null],
+            $ifNull: [{ $arrayElemAt: ['$attemptsArray', 0] }, null],
           },
         },
       },
     ];
 
-    // Status filter: Filter based on the MOST RECENT attempt status
+    // Status filter: Filter based on the MOST RECENT attempt status (or unattempted)
     if (status && typeof status === 'string' && status.trim()) {
-      pipeline.push({
-        $match: {
-          'latestAttempt.status': status.toLowerCase().trim(),
-        },
-      });
+      const normalizedStatus = status.toLowerCase().trim();
+      if (normalizedStatus === 'not_attempted') {
+        pipeline.push({
+          $match: {
+            latestAttempt: null,
+          },
+        });
+      } else {
+        pipeline.push({
+          $match: {
+            'latestAttempt.status': normalizedStatus,
+          },
+        });
+      }
     }
 
     // Sort newest problems first
@@ -148,6 +157,7 @@ const getProblems = async (req, res, next) => {
         topics: 1,
         difficulty: 1,
         createdAt: 1,
+        attemptCount: 1,
         latestAttempt: 1,
       },
     });

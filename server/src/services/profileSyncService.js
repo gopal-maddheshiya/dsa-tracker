@@ -12,6 +12,10 @@ const { fetchLeetCodeBySlug, readBoundedJson } = require('./metadataService');
 const HANDLE_REGEX = /^[a-zA-Z0-9._-]{1,64}$/;
 const SYNC_COOLDOWN_MS = 30 * 1000;
 const API_TIMEOUT_MS = 7000;
+const META_BATCH_SIZE = 4;
+
+// Per-user in-process lock prevents concurrent duplicate Problem/Attempt writes
+const activeSyncLocks = new Map();
 
 const LEETCODE_GRAPHQL_URL = 'https://leetcode.com/graphql';
 const DEFAULT_HEADERS = {
@@ -241,6 +245,19 @@ async function createAttemptIfAbsent({ userId, problemId, attemptedAt, externalI
  * strictly enforcing each platform's connectedAt timestamp watermark so older solves are excluded.
  */
 async function syncUserProfiles(userId, options = {}) {
+  const lockKey = String(userId);
+  if (activeSyncLocks.has(lockKey)) {
+    return activeSyncLocks.get(lockKey);
+  }
+
+  const workPromise = runSyncUserProfiles(userId, options).finally(() => {
+    activeSyncLocks.delete(lockKey);
+  });
+  activeSyncLocks.set(lockKey, workPromise);
+  return workPromise;
+}
+
+async function runSyncUserProfiles(userId, options = {}) {
   const user = await User.findById(userId);
   if (!user) {
     const err = new Error('User account no longer exists');
@@ -286,19 +303,16 @@ async function syncUserProfiles(userId, options = {}) {
     problemLookup.byTitle.set(normalizeTextKey(p.title), p);
   }
 
-  let userNeedsSave = false;
-
   // 1. Sync LeetCode
   if (lcHandle) {
     const lcSync = user.profileSync.leetcode || {};
     if (!lcSync.connectedAt) {
       // First-time baseline initialization for legacy handles: never import prior history
-      user.profileSync.leetcode = {
-        connectedAt: now,
-        lastSyncedAt: now,
-        lastError: '',
-      };
-      userNeedsSave = true;
+      const lcState = { connectedAt: now, lastSyncedAt: now, lastError: '' };
+      await User.updateOne(
+        { _id: userId, leetcodeHandle: user.leetcodeHandle },
+        { $set: { 'profileSync.leetcode': lcState } }
+      );
       summary.platforms.leetcode = {
         status: 'initialized',
         added: 0,
@@ -343,32 +357,45 @@ async function syncUserProfiles(userId, options = {}) {
           : [];
         const seenExtIds = new Set(existingSynced.map((a) => a.externalId));
 
+        // Pre-fetch missing problem metadata in small concurrent batches
+        const uncachedSlugs = [];
+        const slugSeen = new Set();
+        for (const sub of candidates) {
+          if (seenExtIds.has(`lc:${sub.id}`)) continue;
+          const canonicalLink = `https://leetcode.com/problems/${encodeURIComponent(sub.titleSlug)}/`;
+          if (
+            !problemLookup.byLink.has(normalizeTextKey(canonicalLink)) &&
+            !problemLookup.byTitle.has(normalizeTextKey(sub.title)) &&
+            !slugSeen.has(sub.titleSlug)
+          ) {
+            slugSeen.add(sub.titleSlug);
+            uncachedSlugs.push(sub.titleSlug);
+          }
+        }
+
+        const fetchedMetaMap = new Map();
+        for (let i = 0; i < uncachedSlugs.length; i += META_BATCH_SIZE) {
+          const batch = uncachedSlugs.slice(i, i + META_BATCH_SIZE);
+          const settled = await Promise.allSettled(batch.map((slug) => fetchLeetCodeMeta(slug)));
+          settled.forEach((res, idx) => {
+            if (res.status === 'fulfilled' && res.value) {
+              fetchedMetaMap.set(batch[idx], res.value);
+            }
+          });
+        }
+
         for (const sub of candidates) {
           const externalId = `lc:${sub.id}`;
           if (seenExtIds.has(externalId)) continue;
 
           const canonicalLink = `https://leetcode.com/problems/${encodeURIComponent(sub.titleSlug)}/`;
-          let meta = null;
-          if (
-            !problemLookup.byLink.has(normalizeTextKey(canonicalLink)) &&
-            !problemLookup.byTitle.has(normalizeTextKey(sub.title))
-          ) {
-            try {
-              meta = await fetchLeetCodeMeta(sub.titleSlug);
-            } catch {
-              meta = null;
-            }
-          }
-
-          if (!meta) {
-            meta = {
-              platform: 'leetcode',
-              title: sub.title || sub.titleSlug,
-              difficulty: 'medium',
-              topics: ['Algorithms'],
-              link: canonicalLink,
-            };
-          }
+          const meta = fetchedMetaMap.get(sub.titleSlug) || {
+            platform: 'leetcode',
+            title: sub.title || sub.titleSlug,
+            difficulty: 'medium',
+            topics: ['Algorithms'],
+            link: canonicalLink,
+          };
 
           const { problem, created } = await resolveOrCreateProblem({
             userId,
@@ -398,9 +425,15 @@ async function syncUserProfiles(userId, options = {}) {
           }
         }
 
-        user.profileSync.leetcode.lastSyncedAt = now;
-        user.profileSync.leetcode.lastError = '';
-        userNeedsSave = true;
+        await User.updateOne(
+          { _id: userId, leetcodeHandle: user.leetcodeHandle },
+          {
+            $set: {
+              'profileSync.leetcode.lastSyncedAt': now,
+              'profileSync.leetcode.lastError': '',
+            },
+          }
+        );
         summary.platforms.leetcode = {
           status: 'synced',
           added: summary.platforms.leetcode.added,
@@ -408,14 +441,17 @@ async function syncUserProfiles(userId, options = {}) {
           lastSyncedAt: now,
         };
       } catch (err) {
-        user.profileSync.leetcode.lastError = String(err.message || 'Sync error').slice(0, 280);
-        userNeedsSave = true;
+        const errMsg = String(err.message || 'Sync error').slice(0, 280);
+        await User.updateOne(
+          { _id: userId, leetcodeHandle: user.leetcodeHandle },
+          { $set: { 'profileSync.leetcode.lastError': errMsg } }
+        );
         summary.platforms.leetcode = {
           status: 'error',
           added: 0,
           connectedAt: lcSync.connectedAt,
           lastSyncedAt: lcSync.lastSyncedAt || null,
-          error: user.profileSync.leetcode.lastError,
+          error: errMsg,
         };
       }
     }
@@ -425,12 +461,11 @@ async function syncUserProfiles(userId, options = {}) {
   if (cfHandle) {
     const cfSync = user.profileSync.codeforces || {};
     if (!cfSync.connectedAt) {
-      user.profileSync.codeforces = {
-        connectedAt: now,
-        lastSyncedAt: now,
-        lastError: '',
-      };
-      userNeedsSave = true;
+      const cfState = { connectedAt: now, lastSyncedAt: now, lastError: '' };
+      await User.updateOne(
+        { _id: userId, codeforcesHandle: user.codeforcesHandle },
+        { $set: { 'profileSync.codeforces': cfState } }
+      );
       summary.platforms.codeforces = {
         status: 'initialized',
         added: 0,
@@ -522,9 +557,15 @@ async function syncUserProfiles(userId, options = {}) {
           }
         }
 
-        user.profileSync.codeforces.lastSyncedAt = now;
-        user.profileSync.codeforces.lastError = '';
-        userNeedsSave = true;
+        await User.updateOne(
+          { _id: userId, codeforcesHandle: user.codeforcesHandle },
+          {
+            $set: {
+              'profileSync.codeforces.lastSyncedAt': now,
+              'profileSync.codeforces.lastError': '',
+            },
+          }
+        );
         summary.platforms.codeforces = {
           status: 'synced',
           added: summary.platforms.codeforces.added,
@@ -532,22 +573,20 @@ async function syncUserProfiles(userId, options = {}) {
           lastSyncedAt: now,
         };
       } catch (err) {
-        user.profileSync.codeforces.lastError = String(err.message || 'Sync error').slice(0, 280);
-        userNeedsSave = true;
+        const errMsg = String(err.message || 'Sync error').slice(0, 280);
+        await User.updateOne(
+          { _id: userId, codeforcesHandle: user.codeforcesHandle },
+          { $set: { 'profileSync.codeforces.lastError': errMsg } }
+        );
         summary.platforms.codeforces = {
           status: 'error',
           added: 0,
           connectedAt: cfSync.connectedAt,
           lastSyncedAt: cfSync.lastSyncedAt || null,
-          error: user.profileSync.codeforces.lastError,
+          error: errMsg,
         };
       }
     }
-  }
-
-  if (userNeedsSave) {
-    user.markModified('profileSync');
-    await user.save();
   }
 
   return summary;

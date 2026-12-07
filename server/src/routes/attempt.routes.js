@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
-const { requireAuth } = require('../middleware/auth.middleware');
 const { writeLimiter } = require('../middleware/rateLimiter');
 const {
   createAttempt,
@@ -9,9 +8,7 @@ const {
   deleteAttempt,
 } = require('../controllers/attempt.controller');
 
-// All attempt routes require authentication
-router.use(requireAuth);
-
+// Parent problem.routes.js already enforces requireAuth on /:id/attempts
 router.route('/')
   .post(writeLimiter, createAttempt)
   .get(getAttempts);

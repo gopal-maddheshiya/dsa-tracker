@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Layers, CheckCircle2, Loader2, Sparkles, ArrowRight } from 'lucide-react';
 import problemsApi from '../../api/problems.api';
 import { STARTER_SHEETS_META } from '../../data/starterSheetsMeta';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 /**
  * StarterSheetModal: 1-click importer for curated interview prep sheets
@@ -16,6 +17,9 @@ export default function StarterSheetModal({
   const [sheets, setSheets] = useState(STARTER_SHEETS_META);
   const [importingId, setImportingId] = useState('');
   const [error, setError] = useState('');
+  const dialogRef = useRef(null);
+
+  useFocusTrap(dialogRef, isOpen);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -81,6 +85,8 @@ export default function StarterSheetModal({
       onClick={() => !importingId && onClose()}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="starter-sheets-title"

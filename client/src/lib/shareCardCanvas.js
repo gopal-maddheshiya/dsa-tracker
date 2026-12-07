@@ -204,19 +204,41 @@ export async function renderProgressCard({
   ctx.lineWidth = 1;
   ctx.stroke();
 
+function fitCanvasText(ctx, text, maxWidth) {
+  const str = String(text || '');
+  if (!maxWidth || ctx.measureText(str).width <= maxWidth) return str;
+  const ellipsis = '…';
+  let lo = 0;
+  let hi = str.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (ctx.measureText(str.slice(0, mid) + ellipsis).width <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return str.slice(0, lo) + ellipsis;
+}
+
   // Developer Identity Section
   const heroY = framePad + 162;
+  const maxTextWidth = innerRight - innerX;
   const displayTitle = includeIdentity && name ? `${name}’s DSA Progress` : 'DSA Practice Snapshot';
   ctx.fillStyle = palette.text;
   ctx.font = '700 40px "Space Grotesk", "Inter", system-ui, sans-serif';
-  ctx.fillText(displayTitle.slice(0, 34), innerX, heroY);
+  ctx.fillText(fitCanvasText(ctx, displayTitle, maxTextWidth), innerX, heroY);
 
   const subParts = [];
   if (includeIdentity && targetRole) subParts.push(targetRole);
   if (includeIdentity && preferredLanguage) subParts.push(`${preferredLanguage} Track`);
   if (includeIdentity && Array.isArray(handles)) {
-    handles.slice(0, 2).forEach((h) => {
-      if (h?.handle) subParts.push(`${h.name}: @${h.handle}`);
+    const shortLabels = { LeetCode: 'LC', Codeforces: 'CF', GeeksforGeeks: 'GFG', HackerRank: 'HR', GitHub: 'GH' };
+    handles.slice(0, 5).forEach((h) => {
+      if (h?.handle) {
+        const tag = shortLabels[h.name] || h.name;
+        subParts.push(`${tag}: @${h.handle}`);
+      }
     });
   }
   if (difficultyMix) subParts.push(`Mix: ${difficultyMix}`);
@@ -227,7 +249,7 @@ export async function renderProgressCard({
       : 'Deterministic spaced repetition, topic mastery & interview readiness';
   ctx.fillStyle = palette.secondary;
   ctx.font = '500 16px "Inter", system-ui, sans-serif';
-  ctx.fillText(subtitle.slice(0, 82), innerX, heroY + 34);
+  ctx.fillText(fitCanvasText(ctx, subtitle, maxTextWidth), innerX, heroY + 34);
 
   // 4 Unified Metric Tiles
   const tileGap = 18;

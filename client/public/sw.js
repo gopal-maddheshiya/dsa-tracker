@@ -61,10 +61,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // API calls: Network-first with no cache pollution
+  // API calls: Network-first with clean JSON 503 fallback when offline
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request).catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            message: 'Offline: unable to reach DSA Tracker API.',
+          }),
+          {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
+      })
     );
     return;
   }
@@ -96,7 +109,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (CSS, images, icons, fonts): Stale-while-revalidate
+  // Static assets (CSS, images, icons, fonts): Stale-while-revalidate with safe 503 fallback
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)
@@ -109,7 +122,11 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => cachedResponse);
+        .catch(
+          () =>
+            cachedResponse ||
+            new Response('', { status: 503, statusText: 'Offline asset unavailable' })
+        );
 
       return cachedResponse || fetchPromise;
     })
@@ -157,11 +174,15 @@ self.addEventListener('notificationclick', (event) => {
   const targetUrl = event.notification.data?.url || '/revision';
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       for (const client of clientList) {
         if (client.url.includes(self.location.origin) && 'focus' in client) {
           if ('navigate' in client) {
-            client.navigate(targetUrl);
+            try {
+              await client.navigate(targetUrl);
+            } catch {
+              // Fall back to focusing existing window
+            }
           }
           return client.focus();
         }

@@ -27,17 +27,19 @@ export default function RevisionPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const isBusyRef = useRef(false);
+  const queueLengthRef = useRef(0);
   isBusyRef.current = loading || isRefreshing;
+  queueLengthRef.current = queue.length;
 
   // Fetch queue, summary, and heatmap data in parallel
-  const loadRevisionData = useCallback(async (isManualRefresh = false) => {
+  const loadRevisionData = useCallback(async (isManualRefresh = false, isSilentFocus = false) => {
     if (isManualRefresh) setIsRefreshing(true);
     else setLoading(true);
-    setError(null);
+    if (!isSilentFocus) setError(null);
 
     try {
       const [queueRes, summaryRes, heatmapRes] = await Promise.allSettled([
-        getRevisionQueue(),
+        getRevisionQueue({ limit: 50 }),
         getSummary(),
         getHeatmap(),
       ]);
@@ -72,7 +74,9 @@ export default function RevisionPage() {
         setVelocity(recentAttempts);
       }
     } catch (err) {
-      setError(err);
+      if (!isSilentFocus || queueLengthRef.current === 0) {
+        setError(err);
+      }
     } finally {
       setLoading(false);
       setIsRefreshing(false);
@@ -85,7 +89,7 @@ export default function RevisionPage() {
 
     const handleFocus = () => {
       if (!isBusyRef.current) {
-        loadRevisionData(true);
+        loadRevisionData(true, true);
       }
     };
 
@@ -113,23 +117,44 @@ export default function RevisionPage() {
   const [filterUrgency, setFilterUrgency] = useState('all'); // 'all' | 'due' | 'overdue' | 'hard'
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Focus Session Timer State ("Drill Mode")
+  // Focus Session Timer State ("Drill Mode") with wall-clock offset so background tabs never drift
   const [focusProblem, setFocusProblem] = useState(null);
   const [focusElapsedSec, setFocusElapsedSec] = useState(0);
   const [focusRunning, setFocusRunning] = useState(false);
+  const focusAccumSecRef = useRef(0);
+  const focusResumeTimestampRef = useRef(null);
 
   useEffect(() => {
-    if (!focusProblem || !focusRunning) return undefined;
+    if (!focusProblem || !focusRunning) {
+      if (focusResumeTimestampRef.current !== null) {
+        const delta = Math.max(0, Math.floor((Date.now() - focusResumeTimestampRef.current) / 1000));
+        focusAccumSecRef.current += delta;
+        focusResumeTimestampRef.current = null;
+        setFocusElapsedSec(focusAccumSecRef.current);
+      }
+      return undefined;
+    }
+
+    focusResumeTimestampRef.current = Date.now();
     const id = setInterval(() => {
-      setFocusElapsedSec((s) => s + 1);
-    }, 1000);
+      if (focusResumeTimestampRef.current === null) return;
+      const elapsed =
+        focusAccumSecRef.current +
+        Math.max(0, Math.floor((Date.now() - focusResumeTimestampRef.current) / 1000));
+      setFocusElapsedSec(elapsed);
+    }, 500);
     return () => clearInterval(id);
   }, [focusProblem, focusRunning]);
 
   const handleStartFocus = (problem) => {
     if (!problem) return;
-    setFocusProblem(problem);
-    setFocusElapsedSec(0);
+    const isSameProblem = focusProblem?.id === problem.id;
+    if (!isSameProblem) {
+      focusAccumSecRef.current = 0;
+      focusResumeTimestampRef.current = Date.now();
+      setFocusProblem(problem);
+      setFocusElapsedSec(0);
+    }
     setFocusRunning(true);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -228,7 +253,9 @@ export default function RevisionPage() {
     setAttemptingProblem(null);
     setEditingAttemptData(null);
     setTimerDefaultMinutes(null);
-    if (focusProblem && attemptData) {
+    if (focusProblem && attemptData && attemptingProblem.id === focusProblem.id) {
+      focusAccumSecRef.current = 0;
+      focusResumeTimestampRef.current = null;
       setFocusProblem(null);
       setFocusElapsedSec(0);
       setFocusRunning(false);
@@ -302,9 +329,15 @@ export default function RevisionPage() {
           elapsedSeconds={focusElapsedSec}
           isRunning={focusRunning}
           onTogglePause={() => setFocusRunning((r) => !r)}
-          onReset={() => setFocusElapsedSec(0)}
+          onReset={() => {
+            focusAccumSecRef.current = 0;
+            focusResumeTimestampRef.current = focusRunning ? Date.now() : null;
+            setFocusElapsedSec(0);
+          }}
           onFinish={handleFinishFocus}
           onCancel={() => {
+            focusAccumSecRef.current = 0;
+            focusResumeTimestampRef.current = null;
             setFocusProblem(null);
             setFocusElapsedSec(0);
             setFocusRunning(false);

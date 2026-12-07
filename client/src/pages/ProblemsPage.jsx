@@ -56,6 +56,7 @@ export default function ProblemsPage() {
   const [deletingProblem, setDeletingProblem] = useState(null);
 
   const lastSyncedParamsRef = useRef(searchParams.toString());
+  const loadProblemsRef = useRef(null);
   const hasAutoSyncedProfilesRef = useRef(false);
 
   // Sync state if URL search parameters update externally (navigation / back-forward)
@@ -86,13 +87,19 @@ export default function ProblemsPage() {
     if (status) params.set('status', status);
     if (date) params.set('date', date);
 
-    const currentStr = searchParams.toString();
+    const actionParam = searchParams.get('action');
+    const sheetParam = searchParams.get('sheet');
+    if (actionParam && isCreateOpen) params.set('action', actionParam);
+    if (sheetParam && isSheetsOpen) params.set('sheet', sheetParam);
+
     const newStr = params.toString();
-    if (currentStr !== newStr) {
+    if (newStr !== lastSyncedParamsRef.current) {
       lastSyncedParamsRef.current = newStr;
       setSearchParams(params, { replace: true });
     }
-  }, [search, difficulty, topic, status, date, searchParams, setSearchParams]);
+    // Intentionally omit searchParams so external URL navigations aren't overwritten by stale state
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, difficulty, topic, status, date, isCreateOpen, isSheetsOpen, setSearchParams]);
 
   // Auto-dismiss transient action feedback banner
   useEffect(() => {
@@ -142,9 +149,10 @@ export default function ProblemsPage() {
         scopeFetched = filteredFetched;
       }
 
-      // Update known topics for filter dropdown using unfiltered-by-status scope
+      // Update known topics (prune stale topics when fetching the unfiltered repository)
+      const isUnfilteredScope = !search.trim() && !difficulty && !topic && !date;
       setAllKnownTopics((prev) => {
-        const next = new Set(prev);
+        const next = isUnfilteredScope ? new Set() : new Set(prev);
         scopeFetched.forEach((p) => {
           if (Array.isArray(p.topics)) {
             p.topics.forEach((t) => next.add(t));
@@ -168,6 +176,10 @@ export default function ProblemsPage() {
   }, [search, difficulty, topic, status, date]);
 
   useEffect(() => {
+    loadProblemsRef.current = loadProblems;
+  }, [loadProblems]);
+
+  useEffect(() => {
     let cancelled = false;
     loadProblems(() => cancelled);
     return () => {
@@ -181,29 +193,29 @@ export default function ProblemsPage() {
     if (!user?.leetcodeHandle && !user?.codeforcesHandle) return;
     hasAutoSyncedProfilesRef.current = true;
 
-    let cancelled = false;
+    let mounted = true;
     problemsApi
       .syncProfiles()
       .then((res) => {
-        if (cancelled) return;
+        if (!mounted) return;
         const added = res?.data?.syncedAttemptsCount || 0;
         if (added > 0) {
           setActionToast({
             type: 'success',
             message: `Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} from connected profiles.`,
           });
-          loadProblems(() => cancelled, true);
+          loadProblemsRef.current?.(() => !mounted, true);
           refreshNotifications?.();
         }
       })
       .catch(() => {
-        // Silent failure: do not disrupt problems browsing if external profile API is unreachable
+        // Silent failure: background auto-sync never blocks initial problems view
       });
 
     return () => {
-      cancelled = true;
+      mounted = false;
     };
-  }, [user?.leetcodeHandle, user?.codeforcesHandle, loadProblems, refreshNotifications]);
+  }, [user?.leetcodeHandle, user?.codeforcesHandle, refreshNotifications]);
 
   // Column sorting state (default: last attempt descending)
   const [sortConfig, setSortConfig] = useState({ key: 'lastAttempt', direction: 'desc' });
@@ -270,6 +282,12 @@ export default function ProblemsPage() {
   // Total pages and safely clamped active page
   const totalPages = Math.max(1, Math.ceil(displayedProblems.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   // Paginated problems chunk (10 items by default)
   const paginatedProblems = useMemo(() => {
@@ -433,19 +451,32 @@ export default function ProblemsPage() {
             <button
               type="button"
               onClick={async () => {
+                setIsRefreshing(true);
                 if (user?.leetcodeHandle || user?.codeforcesHandle) {
                   try {
                     const syncRes = await problemsApi.syncProfiles({ force: true });
-                    const added = syncRes?.data?.syncedAttemptsCount || 0;
+                    const syncData = syncRes?.data || {};
+                    const added = syncData.syncedAttemptsCount || 0;
+                    const errPlatforms = ['leetcode', 'codeforces'].filter(
+                      (k) => syncData.platforms?.[k]?.status === 'error'
+                    );
                     if (added > 0) {
                       setActionToast({
                         type: 'success',
                         message: `Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} from connected profiles.`,
                       });
                       refreshNotifications?.();
+                    } else if (errPlatforms.length > 0) {
+                      setActionToast({
+                        type: 'error',
+                        message: `Could not sync ${errPlatforms.join(' / ')} right now — check your handle in Profile.`,
+                      });
                     }
                   } catch {
-                    // Continue refreshing local repository
+                    setActionToast({
+                      type: 'error',
+                      message: 'Unable to reach connected profile sync service.',
+                    });
                   }
                 }
                 loadProblems(() => false, true);
@@ -491,14 +522,22 @@ export default function ProblemsPage() {
         </p>
       </div>
 
-      {/* Action Confirmation Toast */}
+      {/* Action Confirmation / Error Toast */}
       {actionToast?.message && (
         <div
           role="status"
-          className="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-300 shadow-xs"
+          className={`px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs shadow-xs ${
+            actionToast.type === 'error'
+              ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          }`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            {actionToast.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            )}
             <span className="font-medium truncate">{actionToast.message}</span>
           </div>
           <button

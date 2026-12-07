@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X,
   Download,
@@ -25,9 +25,16 @@ export default function ShareProgressModal({ isOpen, onClose, cardStats = {} }) 
   const { theme: appTheme } = useTheme();
   const [cardTheme, setCardTheme] = useState(appTheme === 'light' ? 'light' : 'dark');
   const [includeIdentity, setIncludeIdentity] = useState(true);
-  const [preview, setPreview] = useState({ dataUrl: '', blob: null, rendering: true });
+  const [preview, setPreview] = useState({ dataUrl: '', blob: null, rendering: true, error: '' });
   const [copied, setCopied] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -53,16 +60,21 @@ export default function ShareProgressModal({ isOpen, onClose, cardStats = {} }) 
   }, [isOpen, onClose]);
 
   const regenerateCard = useCallback(async () => {
-    setPreview((p) => ({ ...p, rendering: true }));
+    setPreview((p) => ({ ...p, rendering: true, error: '' }));
     try {
       const result = await renderProgressCard({
         ...cardStats,
         theme: cardTheme,
         includeIdentity,
       });
-      setPreview({ dataUrl: result.dataUrl, blob: result.blob, rendering: false });
+      setPreview({ dataUrl: result.dataUrl, blob: result.blob, rendering: false, error: '' });
     } catch {
-      setPreview({ dataUrl: '', blob: null, rendering: false });
+      setPreview({
+        dataUrl: '',
+        blob: null,
+        rendering: false,
+        error: 'Unable to render progress card in this browser.',
+      });
     }
   }, [cardStats, cardTheme, includeIdentity]);
 
@@ -92,7 +104,8 @@ export default function ShareProgressModal({ isOpen, onClose, cardStats = {} }) 
         await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': preview.blob })]);
         setCopied(true);
         setStatusMessage('Card PNG copied to clipboard.');
-        setTimeout(() => setCopied(false), 2500);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
         return;
       }
       throw new Error('Clipboard image not supported');
@@ -184,10 +197,23 @@ export default function ShareProgressModal({ isOpen, onClose, cardStats = {} }) 
 
           {/* Card Image Preview */}
           <div className="rounded-xl border border-line bg-bg overflow-hidden aspect-[1200/630] flex items-center justify-center relative">
-            {preview.rendering || !preview.dataUrl ? (
+            {preview.rendering ? (
               <div className="flex items-center gap-2 text-xs font-mono text-text-secondary">
                 <Loader2 className="w-4 h-4 animate-spin text-accent" />
                 <span>Rendering progress card...</span>
+              </div>
+            ) : preview.error || !preview.dataUrl ? (
+              <div className="flex flex-col items-center gap-2.5 px-4 text-center">
+                <p className="text-xs font-mono text-text-secondary">
+                  {preview.error || 'Could not preview progress card.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={regenerateCard}
+                  className="h-8 px-3 rounded-lg border border-line bg-surface-2 hover:bg-surface-hover text-xs font-mono text-text transition-colors cursor-pointer"
+                >
+                  Retry Render
+                </button>
               </div>
             ) : (
               <img

@@ -237,6 +237,18 @@ export default function DailyFocusCard({
           </div>
         ) : topItem ? (
           <div className="space-y-2.5">
+            {error && onRetry && (
+              <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-[11px] font-mono text-amber-700 dark:text-amber-400">
+                <span>Telemetry sync incomplete</span>
+                <button
+                  type="button"
+                  onClick={() => onRetry({ force: true })}
+                  className="underline hover:text-text cursor-pointer shrink-0"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
               <span>Up Next · Priority #1</span>

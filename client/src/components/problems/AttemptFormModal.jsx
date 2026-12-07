@@ -147,6 +147,7 @@ export default function AttemptFormModal({
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (loading) return;
     setError(null);
 
     const isEdit = Boolean(initialData);
