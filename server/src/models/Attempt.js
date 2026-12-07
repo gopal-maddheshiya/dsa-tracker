@@ -55,6 +55,11 @@ const attemptSchema = new mongoose.Schema(
       default: Date.now,
       required: [true, 'Attempted date is required'],
     },
+    externalId: {
+      type: String,
+      trim: true,
+      maxlength: [120, 'External submission ID is too long'],
+    },
   },
   {
     timestamps: false,
@@ -64,12 +69,21 @@ const attemptSchema = new mongoose.Schema(
 
 // Compound index for user activity timeline and date-range analytics
 attemptSchema.index({ userId: 1, attemptedAt: 1 });
+// Prevent duplicate auto-synced attempts while ignoring manual attempts without externalId
+attemptSchema.index(
+  { userId: 1, externalId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { externalId: { $type: 'string' } },
+  }
+);
 
 // JSON serialization transform
 attemptSchema.set('toJSON', {
   transform: (doc, ret) => {
     ret.id = ret._id.toString();
     delete ret._id;
+    delete ret.externalId;
     delete ret.__v;
     return ret;
   },

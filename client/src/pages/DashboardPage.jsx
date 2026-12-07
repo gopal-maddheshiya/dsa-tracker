@@ -58,6 +58,7 @@ export default function DashboardPage() {
 
   const isMountedRef = useRef(true);
   const isBusyRef = useRef(false);
+  const hasSyncedProfilesRef = useRef(false);
   const toastTimerRef = useRef(null);
   const dashboardRef = useRef(null);
 
@@ -189,6 +190,33 @@ export default function DashboardPage() {
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  // Background auto-sync for newly solved LeetCode & Codeforces problems (post-connection only)
+  useEffect(() => {
+    if (hasSyncedProfilesRef.current) return;
+    if (!user?.leetcodeHandle && !user?.codeforcesHandle) return;
+    hasSyncedProfilesRef.current = true;
+
+    let active = true;
+    problemsApi
+      .syncProfiles()
+      .then((res) => {
+        if (!active || !isMountedRef.current) return;
+        const added = res?.data?.syncedAttemptsCount || 0;
+        if (added > 0) {
+          showToast(`Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} from connected profiles`);
+          loadDashboard({ force: true });
+          refreshNotifications?.();
+        }
+      })
+      .catch(() => {
+        // Silent fallback: background sync never blocks dashboard rendering
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.leetcodeHandle, user?.codeforcesHandle, loadDashboard, refreshNotifications, showToast]);
 
   // Inline problem creation from Dashboard header/mission card
   const handleCreateProblem = async (problemData) => {
@@ -518,6 +546,8 @@ export default function DashboardPage() {
           handles: [
             user?.leetcodeHandle ? { name: 'LeetCode', handle: user.leetcodeHandle } : null,
             user?.codeforcesHandle ? { name: 'Codeforces', handle: user.codeforcesHandle } : null,
+            user?.gfgHandle ? { name: 'GeeksforGeeks', handle: user.gfgHandle } : null,
+            user?.hackerrankHandle ? { name: 'HackerRank', handle: user.hackerrankHandle } : null,
             user?.githubHandle ? { name: 'GitHub', handle: user.githubHandle } : null,
           ].filter(Boolean),
           solvedCount: summary?.solvedProblemsCount ?? totalSolved,

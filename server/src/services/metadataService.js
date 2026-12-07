@@ -249,13 +249,12 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_M
 /**
  * 1. LeetCode Extractor using public GraphQL API
  */
-async function fetchLeetCode(url) {
-  const match = url.match(/leetcode\.com\/problems\/([^/?#]+)/i);
-  if (!match || !match[1]) {
-    throw new Error('Invalid LeetCode problem URL structure.');
+async function fetchLeetCodeBySlug(rawSlug) {
+  const titleSlug = String(rawSlug || '').toLowerCase().trim();
+  if (!titleSlug) {
+    throw new Error('Invalid LeetCode problem slug.');
   }
 
-  const titleSlug = match[1].toLowerCase().trim();
   const graphqlQuery = {
     query: `
       query getQuestionDetail($titleSlug: String!) {
@@ -306,8 +305,17 @@ async function fetchLeetCode(url) {
     title: question.title.trim(),
     difficulty: normalizeDifficulty(question.difficulty),
     topics: topics.length > 0 ? topics : ['Algorithms'],
-    link: `https://leetcode.com/problems/${titleSlug}/`,
+    link: `https://leetcode.com/problems/${encodeURIComponent(titleSlug)}/`,
   };
+}
+
+async function fetchLeetCode(url) {
+  const match = url.match(/leetcode\.com\/problems\/([^/?#]+)/i);
+  if (!match || !match[1]) {
+    throw new Error('Invalid LeetCode problem URL structure.');
+  }
+
+  return fetchLeetCodeBySlug(match[1]);
 }
 
 /**
@@ -597,6 +605,8 @@ async function extractProblemMetadata(url) {
 
 module.exports = {
   extractProblemMetadata,
+  fetchLeetCodeBySlug,
+  readBoundedJson,
   normalizeDifficulty,
   assertSafeExternalUrl,
   isPrivateOrBlockedIp,

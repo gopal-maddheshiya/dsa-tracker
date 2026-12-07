@@ -10,16 +10,18 @@ const {
   fetchProblemMetadata,
   getStarterSheets,
   importStarterSheet,
+  syncConnectedProfiles,
 } = require('../controllers/problem.controller');
 const attemptRoutes = require('./attempt.routes');
-const { metadataLimiter, importLimiter, writeLimiter } = require('../middleware/rateLimiter');
+const { metadataLimiter, importLimiter, writeLimiter, syncLimiter } = require('../middleware/rateLimiter');
 
 // All problem routes require authentication
 router.use(requireAuth);
 
-// Curated Starter Sheets endpoints (MUST be declared before /:id)
+// Curated Starter Sheets & Connected Profile Sync endpoints (MUST be declared before /:id)
 router.get('/sheets', getStarterSheets);
 router.post('/import-sheet', importLimiter, importStarterSheet);
+router.post('/sync-profiles', syncLimiter, syncConnectedProfiles);
 
 // Metadata extraction endpoint (MUST be declared before /:id)
 router.post('/fetch-metadata', metadataLimiter, fetchProblemMetadata);

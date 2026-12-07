@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import { Plus, FolderPlus, SearchX, RotateCw, AlertCircle, CheckCircle2, X, Layers } from 'lucide-react';
 import problemsApi from '../api/problems.api';
+import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useSmoothScroll } from '../components/common/SmoothScrollProvider';
 import ProblemStatsBar from '../components/problems/ProblemStatsBar';
@@ -23,6 +24,7 @@ import ProblemPagination from '../components/problems/ProblemPagination';
  */
 export default function ProblemsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
   const { refreshNotifications } = useNotifications();
   const { scrollTo } = useSmoothScroll();
   const [problems, setProblems] = useState([]);
@@ -54,6 +56,7 @@ export default function ProblemsPage() {
   const [deletingProblem, setDeletingProblem] = useState(null);
 
   const lastSyncedParamsRef = useRef(searchParams.toString());
+  const hasAutoSyncedProfilesRef = useRef(false);
 
   // Sync state if URL search parameters update externally (navigation / back-forward)
   useEffect(() => {
@@ -171,6 +174,36 @@ export default function ProblemsPage() {
       cancelled = true;
     };
   }, [loadProblems]);
+
+  // Background auto-sync for newly solved LeetCode & Codeforces problems (post-connection only)
+  useEffect(() => {
+    if (hasAutoSyncedProfilesRef.current) return;
+    if (!user?.leetcodeHandle && !user?.codeforcesHandle) return;
+    hasAutoSyncedProfilesRef.current = true;
+
+    let cancelled = false;
+    problemsApi
+      .syncProfiles()
+      .then((res) => {
+        if (cancelled) return;
+        const added = res?.data?.syncedAttemptsCount || 0;
+        if (added > 0) {
+          setActionToast({
+            type: 'success',
+            message: `Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} from connected profiles.`,
+          });
+          loadProblems(() => cancelled, true);
+          refreshNotifications?.();
+        }
+      })
+      .catch(() => {
+        // Silent failure: do not disrupt problems browsing if external profile API is unreachable
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.leetcodeHandle, user?.codeforcesHandle, loadProblems, refreshNotifications]);
 
   // Column sorting state (default: last attempt descending)
   const [sortConfig, setSortConfig] = useState({ key: 'lastAttempt', direction: 'desc' });
@@ -399,7 +432,24 @@ export default function ProblemsPage() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => loadProblems(() => false, true)}
+              onClick={async () => {
+                if (user?.leetcodeHandle || user?.codeforcesHandle) {
+                  try {
+                    const syncRes = await problemsApi.syncProfiles({ force: true });
+                    const added = syncRes?.data?.syncedAttemptsCount || 0;
+                    if (added > 0) {
+                      setActionToast({
+                        type: 'success',
+                        message: `Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} from connected profiles.`,
+                      });
+                      refreshNotifications?.();
+                    }
+                  } catch {
+                    // Continue refreshing local repository
+                  }
+                }
+                loadProblems(() => false, true);
+              }}
               disabled={isRefreshing || loading}
               title="Refresh problem list"
               aria-label="Refresh problem list"

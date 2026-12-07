@@ -19,9 +19,11 @@ import {
   Plus,
   X,
   Share2,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSummary, getAdvanced } from '../api/analytics.api.js';
+import { problemsApi } from '../api/problems.api.js';
 import { animateStaggerReveal } from '../lib/motion.js';
 import ShareProgressModal from '../components/common/ShareProgressModal.jsx';
 
@@ -49,9 +51,12 @@ export default function ProfilePage() {
   const [bio, setBio] = useState(user?.bio || '');
   const [leetcodeHandle, setLeetcodeHandle] = useState(user?.leetcodeHandle || '');
   const [codeforcesHandle, setCodeforcesHandle] = useState(user?.codeforcesHandle || '');
+  const [gfgHandle, setGfgHandle] = useState(user?.gfgHandle || '');
+  const [hackerrankHandle, setHackerrankHandle] = useState(user?.hackerrankHandle || '');
   const [githubHandle, setGithubHandle] = useState(user?.githubHandle || '');
 
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
   const feedbackTimerRef = useRef(null);
   const profileRef = useRef(null);
@@ -81,45 +86,38 @@ export default function ProfilePage() {
     };
   }, []);
 
-  useEffect(() => {
-    let isMounted = true;
-    async function loadStats() {
-      try {
-        const [sumRes, advRes] = await Promise.allSettled([
-          getSummary(),
-          getAdvanced({ scope: 'all' }),
-        ]);
+  const loadStats = useCallback(async () => {
+    try {
+      const [sumRes, advRes] = await Promise.allSettled([
+        getSummary(),
+        getAdvanced({ scope: 'all' }),
+      ]);
 
-        if (isMounted) {
-          const sum = sumRes.status === 'fulfilled' ? sumRes.value.data : null;
-          const adv = advRes.status === 'fulfilled' ? advRes.value.data : null;
-          const bothFailed = sumRes.status === 'rejected' && advRes.status === 'rejected';
+      const sum = sumRes.status === 'fulfilled' ? sumRes.value.data : null;
+      const adv = advRes.status === 'fulfilled' ? advRes.value.data : null;
+      const bothFailed = sumRes.status === 'rejected' && advRes.status === 'rejected';
 
-          setStats({
-            solvedProblemsCount: sum?.solvedProblemsCount ?? sum?.totalSolved ?? 0,
-            totalAttempted: sum?.totalAttempted || 0,
-            totalProblems: sum?.totalProblems || 0,
-            currentStreak: adv?.rhythmMetrics?.currentStreak || 0,
-            totalHours: adv?.timeStats?.totalHours || '0.0',
-            loading: false,
-            error: bothFailed ? 'Unable to load practice telemetry right now.' : '',
-          });
-        }
-      } catch {
-        if (isMounted) {
-          setStats((s) => ({
-            ...s,
-            loading: false,
-            error: 'Unable to load practice telemetry right now.',
-          }));
-        }
-      }
+      setStats({
+        solvedProblemsCount: sum?.solvedProblemsCount ?? sum?.totalSolved ?? 0,
+        totalAttempted: sum?.totalAttempted || 0,
+        totalProblems: sum?.totalProblems || 0,
+        currentStreak: adv?.rhythmMetrics?.currentStreak || 0,
+        totalHours: adv?.timeStats?.totalHours || '0.0',
+        loading: false,
+        error: bothFailed ? 'Unable to load practice telemetry right now.' : '',
+      });
+    } catch {
+      setStats((s) => ({
+        ...s,
+        loading: false,
+        error: 'Unable to load practice telemetry right now.',
+      }));
     }
-    loadStats();
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
 
   const resetFormFromUser = useCallback(() => {
     if (!user) return;
@@ -129,6 +127,8 @@ export default function ProfilePage() {
     setBio(user.bio || '');
     setLeetcodeHandle(user.leetcodeHandle || '');
     setCodeforcesHandle(user.codeforcesHandle || '');
+    setGfgHandle(user.gfgHandle || '');
+    setHackerrankHandle(user.hackerrankHandle || '');
     setGithubHandle(user.githubHandle || '');
   }, [user]);
 
@@ -158,6 +158,8 @@ export default function ProfilePage() {
 
     const cleanLc = sanitizePlatformHandle(leetcodeHandle, /leetcode\.com\/(?:u\/)?([^/?#]+)/i);
     const cleanCf = sanitizePlatformHandle(codeforcesHandle, /codeforces\.com\/profile\/([^/?#]+)/i);
+    const cleanGfg = sanitizePlatformHandle(gfgHandle, /geeksforgeeks\.org\/(?:user|profile)\/([^/?#]+)/i);
+    const cleanHr = sanitizePlatformHandle(hackerrankHandle, /hackerrank\.com\/(?:profile\/)?([^/?#]+)/i);
     const cleanGh = sanitizePlatformHandle(githubHandle, /github\.com\/([^/?#]+)/i);
 
     setSaving(true);
@@ -169,6 +171,8 @@ export default function ProfilePage() {
         bio: bio.trim(),
         leetcodeHandle: cleanLc,
         codeforcesHandle: cleanCf,
+        gfgHandle: cleanGfg,
+        hackerrankHandle: cleanHr,
         githubHandle: cleanGh,
       });
 
@@ -202,7 +206,49 @@ export default function ProfilePage() {
 
   const cleanLc = sanitizePlatformHandle(user?.leetcodeHandle, /leetcode\.com\/(?:u\/)?([^/?#]+)/i);
   const cleanCf = sanitizePlatformHandle(user?.codeforcesHandle, /codeforces\.com\/profile\/([^/?#]+)/i);
+  const cleanGfg = sanitizePlatformHandle(user?.gfgHandle, /geeksforgeeks\.org\/(?:user|profile)\/([^/?#]+)/i);
+  const cleanHr = sanitizePlatformHandle(user?.hackerrankHandle, /hackerrank\.com\/(?:profile\/)?([^/?#]+)/i);
   const cleanGh = sanitizePlatformHandle(user?.githubHandle, /github\.com\/([^/?#]+)/i);
+
+  const handleSyncProfiles = async () => {
+    if (syncing || (!cleanLc && !cleanCf)) return;
+    setSyncing(true);
+    setFeedback({ type: '', message: '' });
+    try {
+      const res = await problemsApi.syncProfiles({ force: true });
+      const data = res?.data || {};
+      const added = data.syncedAttemptsCount || 0;
+      const msg =
+        added > 0
+          ? `Auto-logged ${added} new ${added === 1 ? 'solve' : 'solves'} after connection.`
+          : 'All caught up — no new LeetCode/Codeforces solves since connection.';
+      setFeedback({ type: 'success', message: msg });
+      if (added > 0) {
+        await loadStats();
+      }
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = setTimeout(() => setFeedback({ type: '', message: '' }), 4500);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err?.response?.data?.message || err?.message || 'Unable to sync connected profiles.',
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const formatSyncDate = (iso) => {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    } catch {
+      return '';
+    }
+  };
+
+  const lcConnectedSince = formatSyncDate(user?.profileSync?.leetcode?.connectedAt);
+  const cfConnectedSince = formatSyncDate(user?.profileSync?.codeforces?.connectedAt);
 
   const platformProfiles = [
     {
@@ -212,6 +258,8 @@ export default function ProfilePage() {
       handle: cleanLc,
       url: cleanLc ? `https://leetcode.com/u/${encodeURIComponent(cleanLc)}` : '',
       tone: 'text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
+      syncBadge: cleanLc ? 'Auto-sync active' : null,
+      subMeta: cleanLc && lcConnectedSince ? `New solves after ${lcConnectedSince}` : null,
     },
     {
       id: 'codeforces',
@@ -220,6 +268,28 @@ export default function ProfilePage() {
       handle: cleanCf,
       url: cleanCf ? `https://codeforces.com/profile/${encodeURIComponent(cleanCf)}` : '',
       tone: 'text-sky-700 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
+      syncBadge: cleanCf ? 'Auto-sync active' : null,
+      subMeta: cleanCf && cfConnectedSince ? `New solves after ${cfConnectedSince}` : null,
+    },
+    {
+      id: 'gfg',
+      code: 'GFG',
+      name: 'GeeksforGeeks',
+      handle: cleanGfg,
+      url: cleanGfg ? `https://www.geeksforgeeks.org/user/${encodeURIComponent(cleanGfg)}/` : '',
+      tone: 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
+      syncBadge: cleanGfg ? 'Profile link' : null,
+      subMeta: null,
+    },
+    {
+      id: 'hackerrank',
+      code: 'HR',
+      name: 'HackerRank',
+      handle: cleanHr,
+      url: cleanHr ? `https://www.hackerrank.com/profile/${encodeURIComponent(cleanHr)}` : '',
+      tone: 'text-green-700 dark:text-green-400 bg-green-500/10 border-green-500/20',
+      syncBadge: cleanHr ? 'Profile link' : null,
+      subMeta: null,
     },
     {
       id: 'github',
@@ -228,6 +298,8 @@ export default function ProfilePage() {
       handle: cleanGh,
       url: cleanGh ? `https://github.com/${encodeURIComponent(cleanGh)}` : '',
       tone: 'text-text bg-surface-2 border-line',
+      syncBadge: cleanGh ? 'Profile link' : null,
+      subMeta: null,
     },
   ];
 
@@ -449,10 +521,10 @@ export default function ProfilePage() {
               <span className="text-xs font-semibold text-text block mb-2.5">
                 Coding Platform Handles
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
                   <label htmlFor="profile-lc-input" className="block text-[11px] font-mono text-muted mb-1">
-                    LeetCode
+                    LeetCode (Auto-sync)
                   </label>
                   <input
                     id="profile-lc-input"
@@ -466,7 +538,7 @@ export default function ProfilePage() {
 
                 <div>
                   <label htmlFor="profile-cf-input" className="block text-[11px] font-mono text-muted mb-1">
-                    Codeforces
+                    Codeforces (Auto-sync)
                   </label>
                   <input
                     id="profile-cf-input"
@@ -474,6 +546,34 @@ export default function ProfilePage() {
                     value={codeforcesHandle}
                     onChange={(e) => setCodeforcesHandle(e.target.value)}
                     placeholder="handle or URL"
+                    className="w-full h-9 px-3 rounded-lg bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="profile-gfg-input" className="block text-[11px] font-mono text-muted mb-1">
+                    GeeksforGeeks
+                  </label>
+                  <input
+                    id="profile-gfg-input"
+                    type="text"
+                    value={gfgHandle}
+                    onChange={(e) => setGfgHandle(e.target.value)}
+                    placeholder="username or URL"
+                    className="w-full h-9 px-3 rounded-lg bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="profile-hr-input" className="block text-[11px] font-mono text-muted mb-1">
+                    HackerRank
+                  </label>
+                  <input
+                    id="profile-hr-input"
+                    type="text"
+                    value={hackerrankHandle}
+                    onChange={(e) => setHackerrankHandle(e.target.value)}
+                    placeholder="username or URL"
                     className="w-full h-9 px-3 rounded-lg bg-surface-2 border border-line text-xs text-text placeholder-muted focus:outline-none focus:border-accent transition-colors"
                   />
                 </div>
@@ -492,6 +592,9 @@ export default function ProfilePage() {
                   />
                 </div>
               </div>
+              <p className="text-[11px] text-muted mt-2">
+                Linking LeetCode or Codeforces only logs new solves completed after connection (past history is excluded).
+              </p>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -583,41 +686,65 @@ export default function ProfilePage() {
 
       {/* 4. Connected Coding Profiles Card */}
       <div data-gsap-profile-section className="rounded-2xl specular-card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-line/60 flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-b border-line/60 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs sm:text-sm font-bold text-text">Connected Coding Profiles</h3>
             <p className="text-[11px] text-text-secondary">
-              Quick links to your external practice & GitHub profiles.
+              LeetCode &amp; Codeforces auto-log new solves after linking; GFG, HackerRank &amp; GitHub stay one-click away.
             </p>
           </div>
-          {!isEditing && (
-            <button
-              type="button"
-              onClick={handleToggleEdit}
-              className="text-[11px] font-mono font-medium text-accent hover:underline cursor-pointer shrink-0"
-            >
-              Manage
-            </button>
-          )}
+          <div className="flex items-center gap-3 shrink-0">
+            {(cleanLc || cleanCf) && (
+              <button
+                type="button"
+                onClick={handleSyncProfiles}
+                disabled={syncing}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-surface-hover border border-line text-[11px] font-mono font-medium text-text transition-colors disabled:opacity-55 cursor-pointer"
+                title="Check for newly solved problems on LeetCode & Codeforces"
+              >
+                <RefreshCw className={`w-3 h-3 text-accent ${syncing ? 'animate-spin' : ''}`} />
+                <span>{syncing ? 'Syncing...' : 'Sync New Solves'}</span>
+              </button>
+            )}
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={handleToggleEdit}
+                className="text-[11px] font-mono font-medium text-accent hover:underline cursor-pointer shrink-0"
+              >
+                Manage
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-line/60">
+        <div className="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {platformProfiles.map((p) => (
             <div
               key={p.id}
-              className="p-4 sm:px-5 flex items-center justify-between gap-3 hover:bg-surface-2/40 transition-colors"
+              className="p-3.5 rounded-xl bg-surface-2/40 border border-line/60 flex items-center justify-between gap-3 hover:bg-surface-2/70 transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-9 h-9 rounded-xl border flex items-center justify-center font-mono font-bold text-xs shrink-0 ${p.tone}`}
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center font-mono font-bold text-[11px] shrink-0 ${p.tone}`}
                 >
                   {p.code}
                 </div>
                 <div className="min-w-0">
-                  <span className="text-xs font-semibold text-text block">{p.name}</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-semibold text-text">{p.name}</span>
+                    {p.syncBadge === 'Auto-sync active' && (
+                      <span className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 leading-none">
+                        Auto-sync
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[11px] font-mono text-text-secondary truncate block">
                     {p.handle ? `@${p.handle}` : 'Not linked'}
                   </span>
+                  {p.subMeta && (
+                    <span className="text-[10px] text-muted block truncate">{p.subMeta}</span>
+                  )}
                 </div>
               </div>
 
@@ -626,7 +753,7 @@ export default function ProfilePage() {
                   href={toSafeExternalUrl(p.url)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="p-2 rounded-lg text-muted hover:text-text hover:bg-surface-2 border border-transparent hover:border-line transition-all shrink-0"
+                  className="p-2 rounded-lg text-muted hover:text-text hover:bg-surface border border-transparent hover:border-line transition-all shrink-0"
                   title={`View ${p.name} profile`}
                   aria-label={`View ${p.name} profile`}
                 >

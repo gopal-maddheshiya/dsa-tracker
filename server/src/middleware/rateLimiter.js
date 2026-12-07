@@ -125,6 +125,13 @@ const writeLimiter = createRateLimiter({
   message: 'Too many write operations. Please wait a few minutes before trying again.',
 });
 
+// Rate limiter for external profile submission sync (20 requests / 10 mins)
+const syncLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  message: 'Too many profile sync requests. Please wait a few minutes before syncing again.',
+});
+
 module.exports = {
   createRateLimiter,
   apiLimiter,
@@ -133,4 +140,5 @@ module.exports = {
   aiLimiter,
   importLimiter,
   writeLimiter,
+  syncLimiter,
 };

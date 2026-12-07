@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Problem = require('../models/Problem');
 const Attempt = require('../models/Attempt');
 const { extractProblemMetadata } = require('../services/metadataService');
+const { syncUserProfiles } = require('../services/profileSyncService');
 const { summarizeStarterSheets, getStarterSheetById } = require('../data/starterSheets');
 
 const VALID_PLATFORMS = ['leetcode', 'gfg', 'codechef', 'hackerrank', 'other'];
@@ -604,6 +605,26 @@ const importStarterSheet = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    Sync newly solved problems from connected coding profiles (post-connectedAt only)
+ * @route   POST /api/problems/sync-profiles
+ * @access  Private
+ */
+const syncConnectedProfiles = async (req, res, next) => {
+  try {
+    const { force } = getBodyObject(req);
+    const result = await syncUserProfiles(req.user.userId, {
+      force: force === true,
+    });
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getProblems,
   createProblem,
@@ -613,4 +634,5 @@ module.exports = {
   fetchProblemMetadata,
   getStarterSheets,
   importStarterSheet,
+  syncConnectedProfiles,
 };

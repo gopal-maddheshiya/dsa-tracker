@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { generateToken } = require('../utils/token');
+const { isValidHandleFormat, verifyExternalHandle } = require('../services/profileSyncService');
 
 // Basic email regex format check
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
@@ -193,6 +194,20 @@ const formatUserResponse = (user) => ({
   leetcodeHandle: user.leetcodeHandle || '',
   codeforcesHandle: user.codeforcesHandle || '',
   githubHandle: user.githubHandle || '',
+  gfgHandle: user.gfgHandle || '',
+  hackerrankHandle: user.hackerrankHandle || '',
+  profileSync: {
+    leetcode: {
+      connectedAt: user.profileSync?.leetcode?.connectedAt || null,
+      lastSyncedAt: user.profileSync?.leetcode?.lastSyncedAt || null,
+      lastError: user.profileSync?.leetcode?.lastError || '',
+    },
+    codeforces: {
+      connectedAt: user.profileSync?.codeforces?.connectedAt || null,
+      lastSyncedAt: user.profileSync?.codeforces?.lastSyncedAt || null,
+      lastError: user.profileSync?.codeforces?.lastError || '',
+    },
+  },
   dailyGoal: user.dailyGoal || 2,
   reviewPreset: user.reviewPreset || 'balanced',
   avatar: user.avatar || '',
@@ -250,6 +265,8 @@ const updateProfile = async (req, res, next) => {
       leetcodeHandle,
       codeforcesHandle,
       githubHandle,
+      gfgHandle,
+      hackerrankHandle,
       dailyGoal,
       reviewPreset,
     } = getBodyObject(req);
@@ -288,19 +305,108 @@ const updateProfile = async (req, res, next) => {
       if (typeof leetcodeHandle !== 'string') {
         return res.status(400).json({ success: false, message: 'LeetCode handle must be a string' });
       }
-      user.leetcodeHandle = leetcodeHandle.trim();
+      const nextHandle = leetcodeHandle.trim();
+      if (nextHandle && !isValidHandleFormat(nextHandle)) {
+        return res.status(400).json({
+          success: false,
+          message: 'LeetCode handle contains invalid characters',
+        });
+      }
+      if (nextHandle !== (user.leetcodeHandle || '')) {
+        if (nextHandle) {
+          const check = await verifyExternalHandle('leetcode', nextHandle);
+          if (!check.valid) {
+            return res.status(400).json({ success: false, message: check.message });
+          }
+          user.profileSync = user.profileSync || {};
+          user.profileSync.leetcode = {
+            connectedAt: new Date(),
+            lastSyncedAt: null,
+            lastError: '',
+          };
+        } else if (user.profileSync?.leetcode) {
+          user.profileSync.leetcode = {
+            connectedAt: null,
+            lastSyncedAt: null,
+            lastError: '',
+          };
+        }
+        user.markModified('profileSync');
+      }
+      user.leetcodeHandle = nextHandle;
     }
     if (codeforcesHandle !== undefined) {
       if (typeof codeforcesHandle !== 'string') {
         return res.status(400).json({ success: false, message: 'Codeforces handle must be a string' });
       }
-      user.codeforcesHandle = codeforcesHandle.trim();
+      const nextHandle = codeforcesHandle.trim();
+      if (nextHandle && !isValidHandleFormat(nextHandle)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Codeforces handle contains invalid characters',
+        });
+      }
+      if (nextHandle !== (user.codeforcesHandle || '')) {
+        if (nextHandle) {
+          const check = await verifyExternalHandle('codeforces', nextHandle);
+          if (!check.valid) {
+            return res.status(400).json({ success: false, message: check.message });
+          }
+          user.profileSync = user.profileSync || {};
+          user.profileSync.codeforces = {
+            connectedAt: new Date(),
+            lastSyncedAt: null,
+            lastError: '',
+          };
+        } else if (user.profileSync?.codeforces) {
+          user.profileSync.codeforces = {
+            connectedAt: null,
+            lastSyncedAt: null,
+            lastError: '',
+          };
+        }
+        user.markModified('profileSync');
+      }
+      user.codeforcesHandle = nextHandle;
     }
     if (githubHandle !== undefined) {
       if (typeof githubHandle !== 'string') {
         return res.status(400).json({ success: false, message: 'GitHub handle must be a string' });
       }
-      user.githubHandle = githubHandle.trim();
+      const nextHandle = githubHandle.trim();
+      if (nextHandle && !isValidHandleFormat(nextHandle)) {
+        return res.status(400).json({
+          success: false,
+          message: 'GitHub handle contains invalid characters',
+        });
+      }
+      user.githubHandle = nextHandle;
+    }
+    if (gfgHandle !== undefined) {
+      if (typeof gfgHandle !== 'string') {
+        return res.status(400).json({ success: false, message: 'GeeksforGeeks handle must be a string' });
+      }
+      const nextHandle = gfgHandle.trim();
+      if (nextHandle && !isValidHandleFormat(nextHandle)) {
+        return res.status(400).json({
+          success: false,
+          message: 'GeeksforGeeks handle contains invalid characters',
+        });
+      }
+      user.gfgHandle = nextHandle;
+    }
+    if (hackerrankHandle !== undefined) {
+      if (typeof hackerrankHandle !== 'string') {
+        return res.status(400).json({ success: false, message: 'HackerRank handle must be a string' });
+      }
+      const nextHandle = hackerrankHandle.trim();
+      if (nextHandle && !isValidHandleFormat(nextHandle)) {
+        return res.status(400).json({
+          success: false,
+          message: 'HackerRank handle contains invalid characters',
+        });
+      }
+      user.hackerrankHandle = nextHandle;
     }
     if (dailyGoal !== undefined) {
       const parsedGoal = Number(dailyGoal);

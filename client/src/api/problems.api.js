@@ -49,6 +49,15 @@ export const problemsApi = {
   },
 
   /**
+   * Sync newly solved problems from connected coding profiles (post-connection watermark only)
+   * @param {Object} [options]
+   * @param {boolean} [options.force]
+   */
+  syncProfiles: (options = {}) => {
+    return apiClient.post('/problems/sync-profiles', options);
+  },
+
+  /**
    * Create a new problem
    * @param {Object} data
    * @param {string} data.title

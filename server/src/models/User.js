@@ -90,6 +90,30 @@ const userSchema = new mongoose.Schema(
       maxlength: [100, 'Handle cannot exceed 100 characters'],
       default: '',
     },
+    gfgHandle: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'Handle cannot exceed 100 characters'],
+      default: '',
+    },
+    hackerrankHandle: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'Handle cannot exceed 100 characters'],
+      default: '',
+    },
+    profileSync: {
+      leetcode: {
+        connectedAt: { type: Date, default: null },
+        lastSyncedAt: { type: Date, default: null },
+        lastError: { type: String, maxlength: 300, default: '' },
+      },
+      codeforces: {
+        connectedAt: { type: Date, default: null },
+        lastSyncedAt: { type: Date, default: null },
+        lastError: { type: String, maxlength: 300, default: '' },
+      },
+    },
     dailyGoal: {
       type: Number,
       min: 1,
