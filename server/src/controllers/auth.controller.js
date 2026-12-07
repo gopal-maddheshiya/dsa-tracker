@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { generateToken } = require('../utils/token');
 const { isValidHandleFormat, verifyExternalHandle } = require('../services/profileSyncService');
+const { isEmailConfigured, sendPasswordResetEmail } = require('../services/emailService');
 
 // Basic email regex format check
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
@@ -501,6 +502,18 @@ const googleLogin = async (req, res, next) => {
       });
     }
 
+    const configuredIds = (process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_ALLOWED_CLIENT_IDS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (process.env.NODE_ENV === 'production' && configuredIds.length === 0) {
+      return res.status(503).json({
+        success: false,
+        message: 'Google authentication is not configured on the server',
+      });
+    }
+
     let payload;
     if (hasAccessToken) {
       const trimmedToken = accessToken.trim();
@@ -565,9 +578,8 @@ const googleLogin = async (req, res, next) => {
       });
     }
 
-    // Verify audience strictly matches configured Google Client ID when set
-    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
-    if (expectedClientId && aud !== expectedClientId) {
+    // Verify audience strictly matches configured Google Client ID
+    if (configuredIds.length > 0 && !configuredIds.includes(aud)) {
       return res.status(401).json({
         success: false,
         message: 'Google credential was not issued for this application',
@@ -607,6 +619,19 @@ const googleLogin = async (req, res, next) => {
       } catch (createErr) {
         if (createErr.code === 11000) {
           user = await User.findOne({ email: normalizedEmail }).select('+passwordHash +tokenVersion');
+          if (!user) throw createErr;
+          let needsSync = false;
+          if (!user.googleId) {
+            user.googleId = googleId;
+            needsSync = true;
+          }
+          if (!user.avatar && safeAvatar) {
+            user.avatar = safeAvatar;
+            needsSync = true;
+          }
+          if (needsSync) {
+            await user.save();
+          }
         } else {
           throw createErr;
         }
@@ -644,13 +669,28 @@ const forgotPassword = async (req, res, next) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const isProd =
+      process.env.NODE_ENV === 'production' &&
+      process.env.ALLOW_INSECURE_RESET_PREVIEW !== 'true';
+
+    if (isProd && !isEmailConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: 'EMAIL_NOT_CONFIGURED',
+        message:
+          'Password reset email delivery is not configured on this server yet. Please sign in with Google if linked.',
+      });
+    }
+
     const user = await User.findOne({ email: normalizedEmail });
 
     // Generic safe message if user not found (prevents email enumeration)
     if (!user) {
       return res.status(200).json({
         success: true,
-        message: 'If an account exists with that email, password reset instructions have been generated.',
+        message: isProd
+          ? 'If an account exists with that email, password reset instructions have been sent.'
+          : 'If an account exists with that email, password reset instructions have been generated.',
       });
     }
 
@@ -669,14 +709,20 @@ const forgotPassword = async (req, res, next) => {
       .replace(/\/+$/, '') || 'http://localhost:5173';
     const resetUrl = `${primaryOrigin}/reset-password?token=${rawToken}`;
 
-    const isProd =
-      process.env.NODE_ENV === 'production' &&
-      process.env.ALLOW_INSECURE_RESET_PREVIEW !== 'true';
+    if (isProd) {
+      await sendPasswordResetEmail({
+        toEmail: user.email,
+        userName: user.name,
+        resetUrl,
+      });
+    }
 
     // In production, tokens are strictly emailed; in dev/test they are returned for local testing
     const responsePayload = {
       success: true,
-      message: 'If an account exists with that email, password reset instructions have been generated.',
+      message: isProd
+        ? 'If an account exists with that email, password reset instructions have been sent.'
+        : 'If an account exists with that email, password reset instructions have been generated.',
     };
 
     if (!isProd) {

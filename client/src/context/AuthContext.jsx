@@ -7,55 +7,62 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(() => Boolean(authStorage.getToken()));
+  const [sessionError, setSessionError] = useState('');
+
+  const verifySession = useCallback(async (isCancelled = () => false) => {
+    const token = authStorage.getToken();
+    if (!token) {
+      if (!isCancelled()) {
+        setUser(null);
+        setSessionError('');
+        setLoading(false);
+      }
+      return;
+    }
+
+    setLoading(true);
+    setSessionError('');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await authApi.getMe();
+        if (!isCancelled() && response?.data?.user) {
+          setUser(response.data.user);
+          setSessionError('');
+        }
+        break;
+      } catch (error) {
+        console.warn('Session verification failed:', error.message);
+        if (error?.status === 401 || error?.status === 403 || error?.response?.status === 401) {
+          authStorage.removeToken();
+          if (!isCancelled()) {
+            setUser(null);
+            setSessionError('');
+          }
+          break;
+        }
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 900));
+          if (isCancelled()) break;
+        } else if (!isCancelled()) {
+          setSessionError(
+            error?.message || 'Server is waking up or unreachable. Please retry.'
+          );
+        }
+      }
+    }
+    if (!isCancelled()) {
+      setLoading(false);
+    }
+  }, []);
 
   // Bootstrap session from stored token
   useEffect(() => {
     let isMounted = true;
-
-    async function initAuth() {
-      const token = authStorage.getToken();
-      if (!token) {
-        if (isMounted) {
-          setUser(null);
-          setLoading(false);
-        }
-        return;
-      }
-
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const response = await authApi.getMe();
-          if (isMounted && response?.data?.user) {
-            setUser(response.data.user);
-          }
-          break;
-        } catch (error) {
-          console.warn('Session verification failed:', error.message);
-          if (error?.status === 401 || error?.status === 403 || error?.response?.status === 401) {
-            authStorage.removeToken();
-            if (isMounted) {
-              setUser(null);
-            }
-            break;
-          }
-          // Transient network/startup failure: wait briefly and retry once before giving up
-          if (attempt === 0) {
-            await new Promise((r) => setTimeout(r, 900));
-            if (!isMounted) break;
-          }
-        }
-      }
-      if (isMounted) {
-        setLoading(false);
-      }
-    }
-
-    initAuth();
-
+    verifySession(() => !isMounted);
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [verifySession]);
 
   // Listen for global auth:unauthorized events dispatched from API client
   useEffect(() => {
@@ -130,7 +137,9 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     loading,
+    sessionError,
     isAuthenticated: !!user,
+    retryAuth: () => verifySession(() => false),
     login,
     loginWithGoogle,
     setAuthSession,

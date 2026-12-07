@@ -18,6 +18,11 @@ const HOST = process.env.HOST || '0.0.0.0';
  * 3. If MongoDB is temporarily unreachable (e.g. WiFi reconnect), retry in background instead of crashing.
  */
 async function startServer() {
+  if (!process.env.JWT_SECRET) {
+    console.error('❌ [Server Error]: JWT_SECRET is not defined. Refusing to start insecure server.');
+    process.exit(1);
+  }
+
   // Start HTTP server immediately to prevent ECONNREFUSED on local proxies
   const server = app.listen(PORT, HOST, () => {
     console.log(`🚀 [Server]: DSA Tracker API running on http://${HOST}:${PORT}`);
@@ -53,18 +58,32 @@ async function startServer() {
     }, 4000);
   }
 
-  // Graceful termination handlers
+  // Graceful termination handlers with re-entrancy guard and socket timeout
+  let isShuttingDown = false;
   const gracefulShutdown = async (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
     console.log(`${signal} signal received. Closing server gracefully...`);
     if (retryInterval) {
       clearInterval(retryInterval);
       retryInterval = null;
     }
+
+    const forceTimer = setTimeout(async () => {
+      console.warn('⚠️ [Server]: Force closing remaining connections after shutdown timeout.');
+      server.closeAllConnections?.();
+      await disconnectDB();
+      process.exit(signal === 'UNCAUGHT_EXCEPTION' ? 1 : 0);
+    }, 8000);
+    if (forceTimer.unref) forceTimer.unref();
+
     server.close(async () => {
+      clearTimeout(forceTimer);
       await disconnectDB();
       console.log('HTTP server closed.');
-      process.exit(0);
+      process.exit(signal === 'UNCAUGHT_EXCEPTION' ? 1 : 0);
     });
+    server.closeIdleConnections?.();
   };
 
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

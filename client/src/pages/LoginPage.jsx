@@ -82,7 +82,7 @@ export default function LoginPage() {
         setServerError(err.message || 'Please provide both email and password.');
       } else {
         console.error('Unexpected login error:', err);
-        const msg = err?.response?.data?.message || err?.message;
+        const msg = err?.data?.message || err?.message;
         setServerError(
           msg && !msg.includes('status code')
             ? msg
@@ -103,7 +103,7 @@ export default function LoginPage() {
       navigate(destination, { replace: true });
     } catch (err) {
       console.error('Google login error:', err);
-      const msg = err?.response?.data?.message || err?.message || 'Google authentication failed.';
+      const msg = err?.data?.message || err?.message || 'Google authentication failed.';
       setServerError(msg);
     } finally {
       setSubmitting(false);
@@ -119,7 +119,7 @@ export default function LoginPage() {
       navigate(destination, { replace: true });
     } catch (err) {
       console.error('Demo login error:', err);
-      const msg = err?.response?.data?.message || err?.message;
+      const msg = err?.data?.message || err?.message;
       setServerError(
         msg && !msg.includes('status code')
           ? msg
@@ -282,13 +282,13 @@ export default function LoginPage() {
             </button>
           </div>
         </div>
-      </AuthShell>
 
-      {/* Forgot Password Modal */}
-      <ForgotPasswordModal
-        isOpen={showForgotModal}
-        onClose={() => setShowForgotModal(false)}
-      />
+        {/* Forgot Password Modal inside dark AuthShell theme context */}
+        <ForgotPasswordModal
+          isOpen={showForgotModal}
+          onClose={() => setShowForgotModal(false)}
+        />
+      </AuthShell>
     </>
   );
 }

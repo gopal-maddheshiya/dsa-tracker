@@ -81,7 +81,12 @@ export default function SignupPage() {
         setServerError(err.message || 'Please check the provided details.');
       } else {
         console.error('Unexpected signup error:', err);
-        setServerError("Couldn't connect to the server. Please try again.");
+        const msg = err?.data?.message || err?.message;
+        setServerError(
+          msg && !msg.includes('status code')
+            ? msg
+            : "Couldn't connect to the server. Please try again."
+        );
       }
     } finally {
       setSubmitting(false);
@@ -97,7 +102,7 @@ export default function SignupPage() {
       navigate(destination, { replace: true });
     } catch (err) {
       console.error('Google signup error:', err);
-      const msg = err?.response?.data?.message || err?.message || 'Google registration failed.';
+      const msg = err?.data?.message || err?.message || 'Google registration failed.';
       setServerError(msg);
     } finally {
       setSubmitting(false);

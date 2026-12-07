@@ -7,7 +7,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "seed:demo": "node scripts/seedDemo.js",
-    "test": "node test/health.test.js && node test/models.test.js && node test/auth.test.js && node test/problems.test.js && node test/metadata.test.js && node test/analytics.test.js && node test/seed.test.js && node test/security.test.js && node test/profileSync.test.js && node test/optionA.test.js",
+    "test": "node test/health.test.js && node test/models.test.js && node test/auth.test.js && node test/problems.test.js && node test/metadata.test.js && node test/analytics.test.js && node test/seed.test.js && node test/security.test.js && node test/profileSync.test.js && node test/optionA.test.js && node test/emailRecovery.test.js",
     "test:e2e": "node test/regressionSimulation.test.js"
   },
   "keywords": [
@@ -26,7 +26,8 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.9.5"
+    "mongoose": "^8.9.5",
+    "nodemailer": "^10.6.4"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.2.0",

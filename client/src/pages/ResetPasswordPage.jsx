@@ -77,7 +77,7 @@ export default function ResetPasswordPage() {
       }, 1500);
     } catch (err) {
       console.error('Reset password error:', err);
-      const msg = err?.response?.data?.message || err?.message || 'Failed to reset password.';
+      const msg = err?.data?.message || err?.message || 'Failed to reset password.';
       setServerError(msg);
     } finally {
       setSubmitting(false);
@@ -96,7 +96,7 @@ export default function ResetPasswordPage() {
           </div>
           <Link
             to="/login"
-            className="w-full h-9 px-4 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-lg transition-all flex items-center justify-center gap-2"
+            className="w-full h-9 px-4 text-xs font-semibold bg-accent hover:bg-accent-hover text-zinc-950 rounded-lg transition-all flex items-center justify-center gap-2"
           >
             <span>Return to Sign In</span>
           </Link>
@@ -115,7 +115,7 @@ export default function ResetPasswordPage() {
           <button
             type="button"
             onClick={() => navigate('/dashboard', { replace: true })}
-            className="w-full h-9 px-4 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-lg transition-all flex items-center justify-center gap-2"
+            className="w-full h-9 px-4 text-xs font-semibold bg-accent hover:bg-accent-hover text-zinc-950 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>Continue to Dashboard</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -200,7 +200,7 @@ export default function ResetPasswordPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full h-9 px-4 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-lg transition-all flex items-center justify-center gap-2 shadow-xs disabled:opacity-60"
+            className="w-full h-9 px-4 text-xs font-semibold bg-accent hover:bg-accent-hover text-zinc-950 rounded-lg transition-all flex items-center justify-center gap-2 shadow-xs disabled:opacity-60 cursor-pointer"
           >
             {submitting ? (
               <>

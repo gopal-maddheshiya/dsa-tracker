@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const problemRoutes = require('./routes/problem.routes');
@@ -95,11 +96,22 @@ app.get('/', (req, res) => {
   });
 });
 
+// Database Readiness Guard for data routes outside test execution
+const requireDbReady = (req, res, next) => {
+  if (process.env.NODE_ENV !== 'test' && mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message: 'Server is waking up and connecting to database. Please retry in a moment.',
+    });
+  }
+  return next();
+};
+
 // API Routes
 app.use('/api/health', healthRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/problems', problemRoutes);
-app.use('/api/analytics', analyticsRoutes);
+app.use('/api/auth', requireDbReady, authRoutes);
+app.use('/api/problems', requireDbReady, problemRoutes);
+app.use('/api/analytics', requireDbReady, analyticsRoutes);
 
 // Error Handling Middleware
 app.use(notFound);

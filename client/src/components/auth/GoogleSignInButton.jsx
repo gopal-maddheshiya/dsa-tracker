@@ -37,12 +37,20 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
   const [isConnecting, setIsConnecting] = useState(false);
   const [initError, setInitError] = useState(null);
   const [sdkUnavailable, setSdkUnavailable] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
   const tokenClientRef = useRef(null);
+  const connectTimeoutRef = useRef(null);
   const onCredentialRef = useRef(onCredentialReceived);
 
   useEffect(() => {
     onCredentialRef.current = onCredentialReceived;
   }, [onCredentialReceived]);
+
+  useEffect(() => {
+    return () => {
+      if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current);
+    };
+  }, []);
 
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
@@ -66,6 +74,7 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
           client_id: clientId,
           scope: 'email profile openid',
           callback: (tokenResponse) => {
+            if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current);
             setIsConnecting(false);
             if (tokenResponse?.error) {
               console.warn('Google Sign-In response error:', tokenResponse.error);
@@ -76,6 +85,7 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
             }
           },
           error_callback: (err) => {
+            if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current);
             setIsConnecting(false);
             console.warn('Google Sign-In prompt error:', err);
           },
@@ -117,21 +127,25 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
     return () => {
       isCancelled = true;
     };
-  }, [clientId]);
+  }, [clientId, retryTick]);
 
   const handleClick = () => {
     if (disabled || isConnecting || isInitializing) return;
 
     if (tokenClientRef.current) {
       setIsConnecting(true);
+      if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current);
+      // Recover button state cleanly if user or browser silently blocks popup
+      connectTimeoutRef.current = setTimeout(() => {
+        setIsConnecting(false);
+      }, 45000);
       try {
         tokenClientRef.current.requestAccessToken({ prompt: 'select_account' });
       } catch (err) {
+        if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current);
         console.error('Failed to trigger Google prompt:', err);
         setIsConnecting(false);
       }
-    } else if (window.google?.accounts?.id) {
-      window.google.accounts.id.prompt();
     } else {
       setSdkUnavailable(true);
     }
@@ -139,8 +153,21 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
 
   if (initError || sdkUnavailable) {
     return (
-      <div className="w-full py-2.5 px-3 rounded-xl border border-white/[0.1] bg-white/[0.03] text-center text-[11px] text-zinc-400 font-mono">
-        {initError || 'Google Sign-In unavailable (check script or popup blocker)'}
+      <div className="w-full py-2.5 px-3 rounded-xl border border-white/[0.1] bg-white/[0.03] text-center text-[11px] text-zinc-400 font-mono flex flex-col items-center gap-1.5">
+        <span>{initError || 'Google Sign-In unavailable (check script or popup blocker)'}</span>
+        {!initError && (
+          <button
+            type="button"
+            onClick={() => {
+              setSdkUnavailable(false);
+              setIsInitializing(true);
+              setRetryTick((t) => t + 1);
+            }}
+            className="text-amber-400 hover:text-amber-300 underline cursor-pointer"
+          >
+            Retry Google Sign-In
+          </button>
+        )}
       </div>
     );
   }
@@ -149,7 +176,7 @@ export default function GoogleSignInButton({ onCredentialReceived, disabled = fa
     <button
       type="button"
       onClick={handleClick}
-      disabled={disabled || isConnecting}
+      disabled={disabled || isConnecting || isInitializing}
       className="w-full h-11 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] active:scale-[0.99] border border-white/[0.1] hover:border-white/[0.18] text-zinc-100 transition-all duration-150 flex items-center justify-center gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_8px_rgba(0,0,0,0.25)] group focus:outline-none focus:ring-2 focus:ring-amber-500/30 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer relative overflow-hidden"
     >
       {/* Top subtle highlight reflection */}

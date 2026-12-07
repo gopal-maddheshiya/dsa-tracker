@@ -65,8 +65,10 @@ const DARK_AUTH_TOKENS = {
   '--text-secondary': '#a1a1aa',
   '--muted': '#a1a1aa',
   '--accent': '#ed8641',
+  '--accent-rgb': '237, 134, 65',
   '--accent-hover': '#e0722a',
   '--danger': '#ef4444',
+  '--danger-rgb': '239, 68, 68',
   colorScheme: 'dark',
 };
 
@@ -104,7 +106,7 @@ export default function AuthShell({
           alt=""
           width="1920"
           height="1080"
-          fetchpriority="high"
+          fetchPriority="high"
           decoding="async"
           className="w-full h-full object-cover object-left lg:object-center filter brightness-[0.85] contrast-[1.05] scale-[1.01]"
         />

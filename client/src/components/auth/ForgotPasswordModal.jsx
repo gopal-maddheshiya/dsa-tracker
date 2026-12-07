@@ -67,7 +67,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
       setRecoveryData(res?.data || {});
     } catch (err) {
       console.error('Forgot password error:', err);
-      const msg = err?.response?.data?.message || err?.message || 'Failed to process password reset request.';
+      const msg = err?.data?.message || err?.message || 'Failed to process password reset request.';
       setServerError(msg);
     } finally {
       setSubmitting(false);
@@ -131,11 +131,19 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
               <CheckCircle2 className="w-5 h-5 text-accent shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-text">
-                  Reset link generated successfully
+                  {recoveryData.resetToken ? 'Reset link ready' : 'Check your inbox'}
                 </p>
                 <p className="text-[11px] text-text-secondary leading-relaxed">
-                  A secure recovery token has been initialized for{' '}
-                  <span className="font-mono text-text">{email}</span>.
+                  {recoveryData.resetToken ? (
+                    <>
+                      A local development reset link was generated for{' '}
+                      <span className="font-mono text-text">{email}</span>.
+                    </>
+                  ) : (
+                    <>
+                      If an account exists for <span className="font-mono text-text">{email}</span>, we have sent password reset instructions.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -151,7 +159,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
                 <button
                   type="button"
                   onClick={() => handleResetDirect(recoveryData.resetToken)}
-                  className="w-full h-9 px-4 text-xs font-medium bg-accent hover:bg-accent-hover text-white rounded-lg transition-all flex items-center justify-center gap-2 shadow-xs group"
+                  className="w-full h-9 px-4 text-xs font-semibold bg-accent hover:bg-accent-hover text-zinc-950 rounded-lg transition-all flex items-center justify-center gap-2 shadow-xs group cursor-pointer"
                 >
                   <span>Set New Password Now</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
@@ -159,7 +167,7 @@ export default function ForgotPasswordModal({ isOpen, onClose }) {
               </div>
             ) : (
               <p className="text-xs text-text-secondary">
-                Please check your inbox for instructions to reset your password.
+                Open the link in your email within 1 hour to choose a new password (check spam/promotions if missing).
               </p>
             )}
 

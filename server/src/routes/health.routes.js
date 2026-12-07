@@ -20,4 +20,19 @@ router.get('/', (req, res) => {
   });
 });
 
+/**
+ * @route   GET /api/health/ready
+ * @desc    Database readiness probe (returns 503 when disconnected)
+ * @access  Public
+ */
+router.get('/ready', (req, res) => {
+  const dbReady = mongoose.connection.readyState === 1;
+  return res.status(dbReady ? 200 : 503).json({
+    success: dbReady,
+    dbConnected: dbReady,
+    message: dbReady ? 'Database connected and ready' : 'Database connection unavailable',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 module.exports = router;
