@@ -43,8 +43,19 @@ export default function NotificationPopover({ align = 'right' }) {
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'revisions' | 'weakness' | 'daily'
   const [isRequestingPermission, setIsRequestingPermission] = useState(false);
   const [permissionNotice, setPermissionNotice] = useState(null);
+  const [testAlertStatus, setTestAlertStatus] = useState('idle'); // 'idle' | 'sending' | 'sent' | 'failed'
   const popoverRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isOpen) {
+      setTestAlertStatus('idle');
+      return;
+    }
+    if (testAlertStatus !== 'sent' && testAlertStatus !== 'failed') return;
+    const timer = window.setTimeout(() => setTestAlertStatus('idle'), 3500);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, testAlertStatus]);
 
   useFocusTrap(popoverRef, isOpen);
 
@@ -117,6 +128,10 @@ export default function NotificationPopover({ align = 'right' }) {
 
   const handleActionClick = (notification) => {
     markAsRead(notification.id);
+    if (notification.actionType === 'retry') {
+      refreshNotifications();
+      return;
+    }
     close();
     if (notification.actionUrl) {
       navigate(notification.actionUrl);
@@ -140,6 +155,19 @@ export default function NotificationPopover({ align = 'right' }) {
       setPermissionNotice('Could not request permission. Please check browser settings.');
     } finally {
       setIsRequestingPermission(false);
+    }
+  };
+
+  const handleSendTestAlert = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (testAlertStatus === 'sending') return;
+    setTestAlertStatus('sending');
+    try {
+      const ok = await sendTestDeviceNotification();
+      setTestAlertStatus(ok ? 'sent' : 'failed');
+    } catch {
+      setTestAlertStatus('failed');
     }
   };
 
@@ -264,15 +292,32 @@ export default function NotificationPopover({ align = 'right' }) {
           <div className="px-3.5 py-2 bg-emerald-500/10 border-b border-emerald-500/20 flex items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium truncate">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Phone & lock screen alerts active</span>
+              <span className="truncate">
+                {testAlertStatus === 'sent'
+                  ? 'Sample alert sent to your device!'
+                  : testAlertStatus === 'failed'
+                    ? 'Alert blocked by OS / focus mode'
+                    : 'Phone & lock screen alerts active'}
+              </span>
             </div>
             <button
               type="button"
-              onClick={sendTestDeviceNotification}
-              className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 hover:underline underline-offset-2 shrink-0 transition-colors"
+              disabled={testAlertStatus === 'sending'}
+              onClick={handleSendTestAlert}
+              className={`text-[10px] font-mono hover:underline underline-offset-2 shrink-0 transition-colors disabled:opacity-60 ${
+                testAlertStatus === 'failed'
+                  ? 'text-rose-700 dark:text-rose-400'
+                  : 'text-emerald-700 dark:text-emerald-400'
+              }`}
               title="Send sample notification to phone"
             >
-              Test alert
+              {testAlertStatus === 'sending'
+                ? 'Sending...'
+                : testAlertStatus === 'sent'
+                  ? 'Sent ✓'
+                  : testAlertStatus === 'failed'
+                    ? 'Retry test'
+                    : 'Test alert'}
             </button>
           </div>
         ) : devicePermission === 'denied' || permissionNotice ? (
@@ -370,7 +415,17 @@ export default function NotificationPopover({ align = 'right' }) {
 
         {/* 3. Notifications List */}
         <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-line/40 scrollbar-thin sm:max-h-[400px] overscroll-contain">
-          {filteredNotifications.length === 0 ? (
+          {loading && notifications.length === 0 ? (
+            <div className="py-12 px-6 flex flex-col items-center justify-center text-center">
+              <div className="w-12 h-12 rounded-2xl bg-surface-2 border border-line flex items-center justify-center text-accent mb-3">
+                <RotateCw className="w-5 h-5 animate-spin" />
+              </div>
+              <h4 className="text-xs font-semibold text-text">Checking reminders...</h4>
+              <p className="text-[11px] text-muted max-w-[240px] mt-1 leading-relaxed">
+                Syncing your spaced repetition queue and daily practice targets.
+              </p>
+            </div>
+          ) : filteredNotifications.length === 0 ? (
             <div className="py-12 px-6 flex flex-col items-center justify-center text-center">
               <div className="w-12 h-12 rounded-2xl bg-surface-2 border border-line flex items-center justify-center text-muted mb-3">
                 <Inbox className="w-6 h-6 stroke-1 text-muted" />
@@ -381,7 +436,9 @@ export default function NotificationPopover({ align = 'right' }) {
                   ? 'Your Leitner revision queue is clear! Problems will appear as their recall intervals mature.'
                   : activeTab === 'weakness'
                     ? 'No high-friction topics detected. Keep solving to build your accuracy profile.'
-                    : 'All caught up! Practice consistently to keep your spaced repetition sharp.'}
+                    : activeTab === 'daily'
+                      ? 'Daily target complete or no goal nudges active right now.'
+                      : 'All caught up! Practice consistently to keep your spaced repetition sharp.'}
               </p>
             </div>
           ) : (

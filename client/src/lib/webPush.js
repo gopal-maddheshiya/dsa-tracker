@@ -105,7 +105,19 @@ export const webPush = {
         const notif = new window.Notification(title, options);
         notif.onclick = () => {
           window.focus();
-          if (url) window.location.href = url;
+          if (url && window.location.pathname !== url) {
+            if (url.startsWith('/')) {
+              try {
+                window.history.pushState({}, '', url);
+                window.dispatchEvent(new window.PopStateEvent('popstate'));
+              } catch {
+                window.location.href = url;
+              }
+            } else {
+              window.location.href = url;
+            }
+          }
+          notif.close?.();
         };
         return true;
       }

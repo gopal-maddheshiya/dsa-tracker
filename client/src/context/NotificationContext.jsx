@@ -52,6 +52,7 @@ export function NotificationProvider({ children }) {
   const [devicePermission, setDevicePermission] = useState(() => webPush.getPermission());
   const fetchSeqRef = useRef(0);
   const notificationsRef = useRef([]);
+  const lastFocusFetchRef = useRef(0);
 
   useEffect(() => {
     notificationsRef.current = notifications;
@@ -67,7 +68,11 @@ export function NotificationProvider({ children }) {
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        return {
+          readIds: Array.isArray(parsed?.readIds) ? parsed.readIds : [],
+          dismissedIds: Array.isArray(parsed?.dismissedIds) ? parsed.dismissedIds : [],
+        };
       }
     } catch (err) {
       console.warn('Could not read notification state from storage:', err);
@@ -75,10 +80,15 @@ export function NotificationProvider({ children }) {
     return { readIds: [], dismissedIds: [] };
   }, [storageKey]);
 
-  // Persist read/dismissed IDs
+  // Persist bounded read/dismissed IDs so localStorage never grows unboundedly
   const saveState = useCallback((readIds, dismissedIds) => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ readIds, dismissedIds }));
+      const boundedReadIds = Array.isArray(readIds) ? readIds.slice(-200) : [];
+      const boundedDismissedIds = Array.isArray(dismissedIds) ? dismissedIds.slice(-200) : [];
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ readIds: boundedReadIds, dismissedIds: boundedDismissedIds })
+      );
     } catch (err) {
       console.warn('Could not save notification state to storage:', err);
     }
@@ -259,8 +269,9 @@ export function NotificationProvider({ children }) {
           timestamp: new Date().toISOString(),
           timeLabel: 'Offline',
           badge: 'SYNC ISSUE',
-          actionLabel: 'Open Dashboard',
-          actionUrl: '/dashboard',
+          actionLabel: 'Retry Sync',
+          actionType: 'retry',
+          actionUrl: null,
           read: false,
         });
       } else if (items.length === 0) {
@@ -292,38 +303,49 @@ export function NotificationProvider({ children }) {
       if (reqId !== fetchSeqRef.current) return;
       setNotifications(items);
 
-      // Auto-dispatch device push notification if permission is granted and there are high-urgency items
-      if (webPush.getPermission() === 'granted') {
+      // Sync latest browser permission & auto-dispatch device push notification once per day for urgent reviews
+      const currentPermission = webPush.getPermission();
+      setDevicePermission(currentPermission);
+      if (currentPermission === 'granted') {
         const overdueItems = items.filter((n) => n.badge === 'OVERDUE' && !n.read);
-        if (overdueItems.length > 0) {
-          const lastAlertDate = localStorage.getItem(deviceAlertDateKey);
-          if (lastAlertDate !== todayStr) {
+        const dueTodayItems = items.filter((n) => n.badge === 'DUE TODAY' && !n.read);
+        const lastAlertDate = localStorage.getItem(deviceAlertDateKey);
+
+        if (lastAlertDate !== todayStr && (overdueItems.length > 0 || dueTodayItems.length > 0)) {
+          if (overdueItems.length > 0) {
             webPush.sendNotification({
               title: `DSA Tracker · ${overdueItems.length} Revision${overdueItems.length > 1 ? 's' : ''} Overdue`,
               body: `${overdueItems[0].title} is due for spaced review. Tap to refresh recall!`,
               url: '/revision',
               tag: 'dsa-overdue-alert',
             });
-            localStorage.setItem(deviceAlertDateKey, todayStr);
+          } else {
+            webPush.sendNotification({
+              title: `DSA Tracker · ${dueTodayItems.length} Review${dueTodayItems.length > 1 ? 's' : ''} Due Today`,
+              body: `${dueTodayItems[0].title} is ready for today's spaced repetition check.`,
+              url: '/revision',
+              tag: 'dsa-due-today-alert',
+            });
           }
+          localStorage.setItem(deviceAlertDateKey, todayStr);
         }
       }
     } catch (err) {
       console.warn('Failed to generate notifications:', err);
     } finally {
+      lastFocusFetchRef.current = Date.now();
       if (reqId === fetchSeqRef.current) {
         setLoading(false);
       }
     }
   }, [isAuthenticated, user?.dailyGoal, user?.reviewPreset, loadSavedState, deviceAlertDateKey]);
 
-  // Initial fetch and window focus refresh with 30s throttling
-  const lastFocusFetchRef = useRef(Date.now());
-
+  // Initial fetch, focus/visibility sync, permission watcher, and periodic background refresh
   useEffect(() => {
     fetchAndGenerateNotifications();
 
-    const handleFocus = () => {
+    const maybeRefresh = () => {
+      setDevicePermission(webPush.getPermission());
       const now = Date.now();
       if (now - lastFocusFetchRef.current > 30000) {
         lastFocusFetchRef.current = now;
@@ -331,9 +353,61 @@ export function NotificationProvider({ children }) {
       }
     };
 
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [fetchAndGenerateNotifications]);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        maybeRefresh();
+      }
+    };
+
+    window.addEventListener('focus', maybeRefresh);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    let permStatus = null;
+    const handlePermissionChange = () => {
+      setDevicePermission(webPush.getPermission());
+    };
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'notifications' })
+        .then((status) => {
+          permStatus = status;
+          status.addEventListener?.('change', handlePermissionChange);
+        })
+        .catch(() => {
+          // Permissions API query unsupported for notifications in some browsers
+        });
+    }
+
+    const intervalId = isAuthenticated
+      ? window.setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            lastFocusFetchRef.current = Date.now();
+            fetchAndGenerateNotifications();
+          }
+        }, 5 * 60 * 1000)
+      : null;
+
+    return () => {
+      window.removeEventListener('focus', maybeRefresh);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (permStatus?.removeEventListener) {
+        permStatus.removeEventListener('change', handlePermissionChange);
+      }
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [fetchAndGenerateNotifications, isAuthenticated]);
+
+  // Re-sync permission and refresh stale notifications whenever the popover opens
+  useEffect(() => {
+    if (!isOpen) return;
+    setDevicePermission(webPush.getPermission());
+    if (Date.now() - lastFocusFetchRef.current > 30000) {
+      lastFocusFetchRef.current = Date.now();
+      fetchAndGenerateNotifications();
+    }
+  }, [isOpen, fetchAndGenerateNotifications]);
 
   // Actions (keep localStorage side-effects outside functional state updaters)
   const markAsRead = useCallback((id) => {
