@@ -530,13 +530,13 @@ export default function AppLayout() {
       </div>
 
       {/* ==============================================================
-          MOBILE STICKY BOTTOM DOCK: High-Contrast Frosted Glass Bar
+          MOBILE STICKY BOTTOM DOCK: Crisp Flush Frosted Glass Bar (64px)
           ============================================================== */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-surface/85 dark:bg-[#19191c]/85 backdrop-blur-xl backdrop-saturate-150 border-t border-line/70 dark:border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12),0_-4px_20px_rgba(0,0,0,0.08)] pb-[max(env(safe-area-inset-bottom,0px),6px)]"
+        className="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-surface/90 dark:bg-[#13151b]/90 backdrop-blur-xl backdrop-saturate-150 border-t border-line/85 dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_-4px_18px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_-6px_22px_rgba(0,0,0,0.45)] pb-[env(safe-area-inset-bottom,0px)]"
       >
-        <div className="grid grid-cols-5 h-[60px] max-w-lg mx-auto px-1.5 items-center">
+        <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
           {MOBILE_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = tab.match(location.pathname);
@@ -546,23 +546,32 @@ export default function AppLayout() {
                 key={tab.path}
                 to={tab.path}
                 aria-current={isActive ? 'page' : undefined}
-                className="group relative flex flex-col items-center justify-center py-1 transition-all active:scale-95 touch-manipulation min-w-0"
+                className="group relative flex flex-col items-center justify-center h-full px-1 transition-all active:scale-95 touch-manipulation min-w-0"
               >
+                {/* Bold flush top active bar */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-0 inset-x-3.5 h-[2.5px] rounded-b-full transition-all duration-200 ${
+                    isActive ? 'bg-accent opacity-100 scale-x-100' : 'opacity-0 scale-x-50'
+                  }`}
+                />
                 <div
-                  className={`px-3.5 py-1 rounded-xl flex items-center justify-center transition-all duration-200 ${
+                  className={`px-3 py-1 rounded-xl flex items-center justify-center transition-all duration-150 ${
                     isActive
                       ? 'bg-accent/15 dark:bg-accent/20 text-accent shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                       : 'text-text-secondary group-hover:text-text group-hover:bg-surface-2/60'
                   }`}
                 >
                   <Icon
-                    className={`w-[19px] h-[19px] transition-transform ${
+                    aria-hidden="true"
+                    strokeWidth={isActive ? 2.65 : 2.35}
+                    className={`w-[22px] h-[22px] transition-transform duration-150 ${
                       isActive ? 'scale-105 text-accent' : ''
                     }`}
                   />
                 </div>
                 <span
-                  className={`text-[10.5px] mt-0.5 tracking-tight truncate transition-colors ${
+                  className={`text-[11px] leading-none mt-1 tracking-tight truncate max-w-full transition-colors ${
                     isActive
                       ? 'text-accent font-semibold'
                       : 'text-text-secondary font-medium group-hover:text-text'

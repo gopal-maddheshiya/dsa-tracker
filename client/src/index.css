@@ -131,7 +131,7 @@ html {
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   scroll-padding-top: 5rem;
-  scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 1024px) {
@@ -629,6 +629,94 @@ html.lenis body {
 @supports (-webkit-overflow-scrolling: touch) {
   body {
     -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ==============================================================
+   LANDING MOTION & SCROLL-DRIVEN ACCENTS
+   ============================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes orbDrift {
+    0%, 100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(18px, -10px, 0) scale(1.06);
+    }
+  }
+
+  @keyframes gradientFlow {
+    0%, 100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+
+  @keyframes btnSheenSweep {
+    from {
+      transform: translateX(-120%) skewX(-18deg);
+    }
+    to {
+      transform: translateX(260%) skewX(-18deg);
+    }
+  }
+
+  @keyframes showcaseEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0) scale(0.992);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .animate-orb-drift {
+    animation: orbDrift 12s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .animate-gradient-text {
+    background-size: 200% auto;
+    animation: gradientFlow 7s ease-in-out infinite;
+  }
+
+  .showcase-enter {
+    animation: showcaseEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .btn-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-sheen::after {
+    content: '';
+    position: absolute;
+    inset-block: -20%;
+    inset-inline-start: 0;
+    width: 38%;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.28) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transform: translateX(-120%) skewX(-18deg);
+    pointer-events: none;
+  }
+
+  .btn-sheen:hover::after {
+    animation: btnSheenSweep 0.72s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  }
+
+  .landing-scroll-progress {
+    transform-origin: left center;
+    transform: scaleX(0);
+    will-change: transform;
   }
 }
 

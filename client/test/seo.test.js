@@ -53,6 +53,43 @@ function runSeoTests() {
   assert.ok(!landingSrc.includes('/og-image.png'), 'LandingPage must use live app cockpit captures instead of old og-image artwork');
   assert.ok(landingSrc.includes('STARTER_SHEETS_META'), 'LandingPage must showcase curated starter sheets');
   assert.ok(landingSrc.includes('Built to outlast static spreadsheets'), 'LandingPage must highlight spreadsheet contrast concisely');
+  assert.ok(
+    landingSrc.includes('#workflow') &&
+      landingSrc.includes('#preview') &&
+      landingSrc.includes('#tracks') &&
+      landingSrc.includes('#faq') &&
+      landingSrc.includes('previewTitles'),
+    'LandingPage must expose section navigation anchors and starter track sample problems'
+  );
+
+  const showcaseSrc = fs.readFileSync(
+    path.join(clientRoot, 'src/components/landing/CockpitShowcase.jsx'),
+    'utf8'
+  );
+  assert.ok(
+    showcaseSrc.includes('grid-cols-2 sm:inline-flex') &&
+      showcaseSrc.includes('aspect-[1280/780]') &&
+      showcaseSrc.includes('highlights'),
+    'CockpitShowcase must avoid mobile tab clipping, show per-view highlights, and reserve CLS aspect ratio'
+  );
+
+  const heroPreviewSrc = fs.readFileSync(
+    path.join(clientRoot, 'src/components/landing/InteractiveHeroPreview.jsx'),
+    'utf8'
+  );
+  assert.ok(
+    heroPreviewSrc.includes('selectedTopic') &&
+      heroPreviewSrc.includes('min-h-[272px]') &&
+      heroPreviewSrc.includes('isAutoPlaying') &&
+      heroPreviewSrc.includes('Pause live simulator cycle'),
+    'InteractiveHeroPreview must equalize tab height, support clickable Weakness AI topics, and expose accessible Pause/Play live demo'
+  );
+  assert.ok(
+    landingSrc.includes('ScrollTrigger') &&
+      landingSrc.includes('prefers-reduced-motion: reduce') &&
+      landingSrc.includes('landing-scroll-progress'),
+    'LandingPage must coordinate reduced-motion-safe ScrollTrigger choreographies and reading progress beam'
+  );
 
   const previewKeys = ['dashboard', 'analytics', 'revision', 'problems'];
   for (const key of previewKeys) {

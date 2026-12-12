@@ -181,12 +181,15 @@ assert(
     !layoutContent.includes('min-w-4.5') &&
     layoutContent.includes('w-56 xl:w-64') &&
     layoutContent.includes('Daily Target') &&
-    layoutContent.includes('backdrop-blur-xl'),
-  'AppLayout must include accessible aria-current, valid badge sizing, frosted glass navbars, and laptop sidebar enhancements'
+    layoutContent.includes('backdrop-blur-xl') &&
+    layoutContent.includes('grid-cols-5 h-16') &&
+    layoutContent.includes('pb-24 lg:pb-10'),
+  'AppLayout must include accessible aria-current, flush 64px mobile glass dock sizing, and main clearance'
 );
 assert(
   cssContent.includes('scroll-padding-top') &&
     cssContent.includes('scroll-padding-bottom') &&
+    cssContent.includes('4.75rem') &&
     cssContent.includes('@container (min-width: 280px)'),
   'index.css must declare WCAG scroll-padding offsets and side-by-side phone Difficulty container query'
 );
